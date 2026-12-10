@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ClickUp's own icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:pathData="M7.717 13.653a1 1 0 0 1 1.626 1.161l-3.167 4.954a1.5 1.5 0 0 1-2.187.375l-.133-.118-2.06-2.039-.068-.075a1 1 0 0 1 1.399-1.414l.076.068 1.62 1.604 2.834-4.432zM21.5 16.25l.102.005a1 1 0 0 1 0 1.99l-.102.005H13a1 1 0 1 1 0-2zM7.716 3.63a1 1 0 0 1 1.679 1.068l-.051.09L6.179 9.76a1.5 1.5 0 0 1-2.326.256l-2.06-2.06-.068-.076A1 1 0 0 1 3.13 6.475l.076.068 1.618 1.618 2.831-4.448.06-.083ZM21.5 6.25l.102.005a1 1 0 0 1 0 1.99l-.102.005H13a1 1 0 1 1 0-2z" android:fillColor="#FFFFFFFF" />
+</vector>

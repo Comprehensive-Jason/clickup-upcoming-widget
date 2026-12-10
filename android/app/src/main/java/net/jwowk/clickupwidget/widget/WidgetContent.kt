@@ -106,6 +106,7 @@ private class Dims(config: WidgetConfig, widthDp: Float, heightDp: Float, fontSc
   val section = 15f * scale
   val meta = 12f * scale
   val chip = 11f * scale
+  val badge = 10f * scale
   val icon = (13f * scale).dp
   val ring = (19f * scale).dp
   val rowPad = config.density.rowPaddingDp.dp
@@ -626,7 +627,7 @@ private fun TaskRowView(
               maxLines = 1,
             )
             Spacer(GlanceModifier.width(3.dp))
-            Icon(R.drawable.ic_w_hash, colors.ink(Palettes.listColor(task.listId)), dims.icon)
+            Icon(R.drawable.ic_w_list, colors.ink(Palettes.listColor(task.listId)), dims.icon)
           }
         }
       }
@@ -670,20 +671,43 @@ private fun Ring(task: TaskItem, inFlight: Boolean, config: WidgetConfig, colors
 
 /** What [Details] leaves free for the list name, and at least a third of the line. */
 private fun listNameRoom(row: TaskRow, dateLabel: String?, config: WidgetConfig, dims: Dims): Float {
-  fun text(t: String) = dims.measure.widthDp(t, dims.meta, false)
-  val icon = dims.icon.value
-  val details = (if (config.showDueChip && dateLabel != null) icon + 3f + text(dateLabel) + 6f else 0f) +
-    (if (!dims.showSnippet && row.task.snippet.isNotEmpty()) icon + 6f else 0f) +
-    labels(row.task, config, dims).sumOf { text(it.first) + 7.0 }.toFloat()
-  val line = dims.textWidth - icon - 11f
-  return maxOf(line - details, line * 0.36f)
+  val details = fixedDetails(row, dateLabel, config, dims) +
+    labels(row, dateLabel, config, dims).sumOf { dims.measure.widthDp(it.first, dims.meta, false) + 7.0 }.toFloat()
+  return maxOf(metaLine(dims) - details, metaLine(dims) * MIN_LIST_SHARE)
 }
 
-/** Status, tags and requester, each with its ClickUp color (null for plain muted text). */
-private fun labels(task: TaskItem, config: WidgetConfig, dims: Dims): List<Pair<String, Long?>> = buildList {
-  if (config.showStatus && task.status.isNotBlank()) add(task.status to TaskLogic.parseColor(task.statusColorHex))
-  if (config.showTags) task.tags.take(MAX_TAGS).forEach { add(it to TaskLogic.parseColor(task.tagColors[it])) }
-  if (dims.showRequester && !task.requester.isNullOrBlank()) add(task.requester to null)
+/** Width of a row's second line, less the list icon. */
+private fun metaLine(dims: Dims) = dims.textWidth - dims.icon.value - 11f
+
+/** Width of everything in [Details] that always shows: date, description icon, and status. */
+private fun fixedDetails(row: TaskRow, dateLabel: String?, config: WidgetConfig, dims: Dims): Float {
+  val icon = dims.icon.value
+  return (if (config.showDueChip && dateLabel != null) icon + 3f + dims.measure.widthDp(dateLabel, dims.meta, false) + 6f else 0f) +
+    (if (!dims.showSnippet && row.task.snippet.isNotEmpty()) icon + 6f else 0f) +
+    (statusName(row.task, config)?.let { 10f * dims.scale + 11f + dims.measure.widthDp(it, dims.badge, true) + 7f } ?: 0f)
+}
+
+/** The status as ClickUp writes it, "IN PROGRESS", or null when it's not shown. */
+private fun statusName(task: TaskItem, config: WidgetConfig): String? =
+  task.status.takeIf { config.showStatus && it.isNotBlank() }?.uppercase()
+
+/**
+ * Tags and requester, each with its ClickUp color (null for plain muted text). Only those that fit
+ * beside the list name: half a tag ("b…") says nothing.
+ */
+private fun labels(row: TaskRow, dateLabel: String?, config: WidgetConfig, dims: Dims): List<Pair<String, Long?>> {
+  val task = row.task
+  val all = buildList {
+    if (config.showTags) task.tags.take(MAX_TAGS).forEach { add(it to TaskLogic.parseColor(task.tagColors[it])) }
+    if (dims.showRequester && !task.requester.isNullOrBlank()) add(task.requester to null)
+  }
+  val line = metaLine(dims)
+  val name = minOf(dims.measure.widthDp(task.listName, dims.meta, false), line * MIN_LIST_SHARE)
+  var room = line - name - fixedDetails(row, dateLabel, config, dims)
+  return all.filter { (text, _) ->
+    val width = dims.measure.widthDp(text, dims.meta, false) + 7f
+    (width <= room).also { if (it) room -= width }
+  }
 }
 
 /** Left side of a row's second line. At most 8 parts: RemoteViews rows take no more than 10. */
@@ -708,7 +732,8 @@ private fun Details(row: TaskRow, dateLabel: String?, config: WidgetConfig, colo
   if (!dims.showSnippet && task.snippet.isNotEmpty()) {
     Box(GlanceModifier.padding(end = 6.dp)) { Icon(R.drawable.ic_w_description, colors.muted, dims.icon) }
   }
-  labels(task, config, dims).forEach { (text, color) ->
+  statusName(task, config)?.let { StatusBadge(it, task, colors, dims) }
+  labels(row, dateLabel, config, dims).forEach { (text, color) ->
     Text(
       text,
       modifier = GlanceModifier.padding(end = 7.dp),
@@ -719,6 +744,40 @@ private fun Details(row: TaskRow, dateLabel: String?, config: WidgetConfig, colo
 }
 
 private const val MAX_TAGS = 4
+
+/** The list name never shrinks below this share of its line. */
+private const val MIN_LIST_SHARE = 0.36f
+
+/** ClickUp's status badge: dashed circle to start, filled circle under way, check when done, on the status color. */
+@Composable
+private fun StatusBadge(name: String, task: TaskItem, colors: WidgetColors, dims: Dims) {
+  val fill = TaskLogic.parseColor(task.statusColorHex)
+  val plain = Palettes.isPlainStatus(fill)
+  val ink = if (plain) colors.text else ColorProvider(Color(if (Palettes.isDark(fill)) 0xFFFFFFFF else 0xFF111111))
+  Box(GlanceModifier.padding(end = 7.dp)) {
+    Row(
+      modifier = GlanceModifier
+        .background(
+          ImageProvider(R.drawable.widget_status),
+          colorFilter = ColorFilter.tint(if (plain) colors.plainBadge else ColorProvider(Color(fill))),
+        )
+        .padding(horizontal = 4.dp, vertical = 1.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Icon(
+        when {
+          task.isDone -> R.drawable.ic_w_status_done
+          task.statusType == "open" || task.statusType == "unstarted" -> R.drawable.ic_w_status_open
+          else -> R.drawable.ic_w_status_active
+        },
+        if (plain) colors.muted else ink,
+        (10f * dims.scale).dp,
+      )
+      Spacer(GlanceModifier.width(3.dp))
+      Text(name, style = style(ink, dims.badge, bold = true), maxLines = 1)
+    }
+  }
+}
 
 private fun toastText(state: WidgetState, now: Long, context: Context): String? {
   val pending = state.ui.pendingCompletions

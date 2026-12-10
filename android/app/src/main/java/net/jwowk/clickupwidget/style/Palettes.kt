@@ -104,6 +104,12 @@ object Palettes {
   /** A list's "#" color. ClickUp doesn't send list colors with tasks, so each list gets a fixed one from its id. */
   fun listColor(listId: String?): Long = LIST_COLORS[(listId.orEmpty().hashCode() and Int.MAX_VALUE) % LIST_COLORS.size]
 
+  /**
+   * ClickUp's two stock grays. It shows a status in either as a faint gray badge, so "to do" recedes, and fills
+   * the badge with any other color.
+   */
+  fun isPlainStatus(argb: Long): Boolean = argb == 0xFF87909E || argb == 0xFFD3D3D3
+
   /** [argb] moved toward white (or black, on a light background) until it reads as small text on [background]. */
   fun legible(argb: Long, background: Long): Long {
     val target = if (isDark(background)) 0xFFL else 0x00L

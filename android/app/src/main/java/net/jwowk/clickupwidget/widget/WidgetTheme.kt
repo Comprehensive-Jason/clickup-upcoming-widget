@@ -35,6 +35,8 @@ internal class WidgetColors(
   val toastAction: ColorProvider,
   /** Ring color, or null for the thin gray ring. */
   val ring: (Priority) -> ColorProvider?,
+  /** Badge behind a status in one of ClickUp's plain grays. Opaque: RemoteViews drops the alpha of a background tint. */
+  val plainBadge: ColorProvider,
   /** A color from ClickUp (status, tag), adjusted to read as text on this background. */
   val ink: (Long) -> ColorProvider,
 )
@@ -83,6 +85,7 @@ internal fun widgetColors(config: WidgetConfig): WidgetColors {
       toastText = c.inverseOnSurface,
       toastAction = c.inversePrimary,
       ring = { p -> Palettes.priorityRing(p, onDark = true)?.let { night -> DayNight(day = argb(Palettes.priorityRing(p, onDark = false)!!), night = argb(night)) } },
+      plainBadge = pair { mix(it.background, it.text, 0.16f) },
       ink = { v -> pair { Palettes.legible(v, it.background) } },
     )
   }
@@ -108,6 +111,7 @@ internal fun widgetColors(config: WidgetConfig): WidgetColors {
     toastText = pick { it.text },
     toastAction = pick { it.accent },
     ring = { p -> Palettes.priorityRing(p, onDark = true)?.let { pick { pal -> Palettes.priorityRing(p, pal.isDark)!! } } },
+    plainBadge = pick { mix(it.background, it.text, 0.16f) },
     ink = { v -> pick { Palettes.legible(v, it.background) } },
   )
 }
