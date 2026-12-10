@@ -120,7 +120,7 @@ class ClickUpApi(
       val tasks = allPages { page ->
         path("list", config.listId, "task") {
           addQueryParameter("include_closed", "false")
-          addQueryParameter("subtasks", "false")
+          addQueryParameter("subtasks", "true")
           addQueryParameter("page", page.toString())
         }
       }
@@ -134,7 +134,7 @@ class ClickUpApi(
       path("team", workspaceId, "task") {
         addEncodedQueryParameter("assignees[]", id.userId.toString())
         addQueryParameter("include_closed", "false")
-        addQueryParameter("subtasks", "false")
+        addQueryParameter("subtasks", "true")
         addQueryParameter("order_by", "due_date")
         addQueryParameter("page", page.toString())
       }
@@ -372,11 +372,19 @@ class ClickUpApi(
   companion object {
     private const val MAX_DESCRIPTION = 4000
     private const val PAGE_SIZE = 100
+    private const val MAX_SNIPPET = 200
+    private val WHITESPACE = Regex("\\s+")
+    /** "Claude: created 2026-11-29." and the like, which would otherwise be all the widget shows. */
+    private val AI_STAMP = Regex("^Claude: \\w+ \\d{4}-\\d{2}-\\d{2}[^.]*\\.\\s*")
     private const val MAX_PAGES = 10
     private const val STATUS_TTL_MS = 10 * 60 * 1000L
     private const val UNTITLED = "(untitled)"
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
     private val JSON = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    /** One line, so the widget caches little per task and never shows a blank first line. */
+    private fun snippet(text: String?): String = 
+      text.orEmpty().replace(WHITESPACE, " ").trim().replace(AI_STAMP, "").take(MAX_SNIPPET)
 
     /**
      * ClickUp task JSON → [TaskItem], leniently. Subtasks carry `list: null`; when [inherit] is given,
@@ -411,6 +419,7 @@ class ClickUpApi(
         requesterColorHex = requester?.second,
         url = o.str("url"),
         parentId = o.str("parent"),
+        snippet = snippet(o.str("text_content") ?: o.str("description")),
         teamId = o.str("team_id") ?: inherit?.teamId,
       )
     }

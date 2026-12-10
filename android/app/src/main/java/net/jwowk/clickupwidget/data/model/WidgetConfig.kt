@@ -5,9 +5,17 @@ import kotlinx.serialization.Serializable
 /** iCUE "Show" setting. */
 @Serializable
 enum class DueFilter(val label: String) {
+  UPCOMING("Overdue, today, and upcoming"),
   ALL("All open tasks"),
   TODAY("Due today + overdue"),
   WEEK("Due this week"),
+}
+
+/** What tapping a task row does. */
+@Serializable
+enum class TapAction(val label: String) {
+  CLICKUP("Opens it in ClickUp"),
+  DETAILS("Shows details here"),
 }
 
 /** iCUE "Priority (default)" setting — seeds which priority chips start selected. */
@@ -45,8 +53,8 @@ enum class Density(val label: String, val rowPaddingDp: Int) {
 }
 
 /**
- * Per-widget settings, keyed by appWidgetId. Mirrors the iCUE widget's settings, plus Android-only
- * style options. Defaults match the iCUE defaults.
+ * Per-widget settings, keyed by appWidgetId. Defaults give the Upcoming layout: every dated task, grouped
+ * by day, read-only, opening in ClickUp.
  */
 @Serializable
 data class WidgetConfig(
@@ -57,13 +65,14 @@ data class WidgetConfig(
   val listId: String = "",
   /** Display name of [listId], for the config screen only. */
   val listName: String = "",
-  val title: String = "My Tasks",
-  val dueFilter: DueFilter = DueFilter.ALL,
+  val title: String = "Upcoming",
+  val dueFilter: DueFilter = DueFilter.UPCOMING,
   val priorityDefault: PriorityDefault = PriorityDefault.ALL,
   /** Comma-separated status names pre-selected in the filter. Blank or no match = all. */
-  val statusDefault: String = "In-Progress",
+  val statusDefault: String = "",
   /** 3..50 */
-  val maxTasks: Int = 12,
+  val maxTasks: Int = MAX_TASKS,
+  val tapAction: TapAction = TapAction.CLICKUP,
 
   // ---- Style ----
   val theme: ThemeMode = ThemeMode.SYSTEM,
@@ -77,16 +86,20 @@ data class WidgetConfig(
   val textScale: Int = 100,
   val density: Density = Density.COMFORTABLE,
   val showSubtitle: Boolean = true,
-  val showCount: Boolean = true,
+  val showCount: Boolean = false,
   val showListName: Boolean = true,
   val showDueChip: Boolean = true,
-  val showPriorityStar: Boolean = true,
+  val showPriorityStar: Boolean = false,
+  /** Circle that completes the task in ClickUp. Off: tasks are shared, so a stray tap would close one for everyone. */
+  val showCheckCircle: Boolean = false,
+  /** One line of the task's description under its name. */
+  val showSnippet: Boolean = true,
   /** Priority flag + name in each row's meta line. */
   val showPriority: Boolean = true,
   /** Tag chips in each row's meta line. */
   val showTags: Boolean = true,
   /** "Requester" custom field (color dot + name) in each row's meta line. */
-  val showRequester: Boolean = true,
+  val showRequester: Boolean = false,
   /** Optional processed (downscaled, pre-blurred) background image in app-private storage. */
   val backgroundImagePath: String? = null,
   /** 0..25 blur radius that was applied to [backgroundImagePath] (informational / for re-processing). */
@@ -104,7 +117,7 @@ data class WidgetConfig(
 @Serializable
 data class AppSettings(
   /** Background refresh period. WorkManager's floor is 15 min; offered: 15, 30, 60, 120. */
-  val refreshMinutes: Int = 30,
+  val refreshMinutes: Int = 15,
   /** Seconds a quick-complete waits (with Undo) before it is sent to ClickUp. 3..10 */
   val undoSeconds: Int = 4,
   /** Use built-in sample tasks instead of ClickUp (no token needed). */

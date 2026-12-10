@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import net.jwowk.clickupwidget.R
 import net.jwowk.clickupwidget.data.model.DueFilter
 import net.jwowk.clickupwidget.data.model.PriorityDefault
+import net.jwowk.clickupwidget.data.model.TapAction
 import net.jwowk.clickupwidget.data.model.WidgetConfig
 import net.jwowk.clickupwidget.ui.common.DropdownField
 import net.jwowk.clickupwidget.ui.common.IntSliderRow
@@ -106,6 +107,13 @@ internal fun SourceSection(vm: ConfigViewModel) {
       options = DueFilter.entries,
       optionLabel = { it.label },
       onSelect = { v -> vm.update { it.copy(dueFilter = v) } },
+    )
+    DropdownField(
+      label = stringResource(R.string.ui_tap_action),
+      selected = config.tapAction,
+      options = TapAction.entries,
+      optionLabel = { it.label },
+      onSelect = { v -> vm.update { it.copy(tapAction = v) } },
     )
     DropdownField(
       label = stringResource(R.string.ui_priority_default),

@@ -17,11 +17,11 @@ android {
     namespace = "net.jwowk.clickupwidget"
     compileSdk = 36
     defaultConfig {
-        applicationId = "net.jwowk.clickupwidget"
+        applicationId = "io.github.comprehensivejason.clickupwidget"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.3.1"
+        versionCode = 1
+        versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -71,7 +71,7 @@ android {
 }
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(21)
 }
 
 dependencies {

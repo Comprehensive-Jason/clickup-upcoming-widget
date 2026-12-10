@@ -57,6 +57,13 @@ import net.jwowk.clickupwidget.data.DueInfo
 import net.jwowk.clickupwidget.data.TaskListView
 import net.jwowk.clickupwidget.data.TaskLogic
 import net.jwowk.clickupwidget.data.TaskRow
+import net.jwowk.clickupwidget.data.Upcoming
+import net.jwowk.clickupwidget.data.UpcomingSection
+import net.jwowk.clickupwidget.data.model.DueFilter
+import net.jwowk.clickupwidget.data.model.TapAction
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import net.jwowk.clickupwidget.data.model.LoadState
 import net.jwowk.clickupwidget.data.model.Priority
 import net.jwowk.clickupwidget.data.model.TaskItem
@@ -64,6 +71,8 @@ import net.jwowk.clickupwidget.style.Palettes
 import net.jwowk.clickupwidget.data.model.WidgetConfig
 import net.jwowk.clickupwidget.ui.Nav
 import java.io.File
+
+private val UPDATED_FORMAT get() = SimpleDateFormat("HH:mm", Locale.ROOT)
 
 /** Which widget is rendering and whether clicks are live (false for previews). */
 internal data class WidgetEnv(val appWidgetId: Int, val interactive: Boolean)
@@ -105,8 +114,9 @@ private class Dims(config: WidgetConfig, widthDp: Float, heightDp: Float, fontSc
   val showListName = config.showListName && !bp.narrow
   val showRequester = config.showRequester && !bp.narrow
   val showSubtitle = config.showSubtitle && !bp.short
+  val showSnippet = config.showSnippet && !bp.narrow
   /** Estimated width of a row's text column: content minus check circle (+ gap), star (+ gap) and slack. */
-  val textWidth = contentWidth - circle.value - 10f - (if (showStar) 6f + 16f * scale else 0f) - 4f
+  val textWidth = contentWidth - (if (config.showCheckCircle) circle.value + 10f else 0f) - (if (showStar) 6f + 16f * scale else 0f) - 4f
   val measure: WidgetMath.TextMeasure = PaintMeasure(fontScale)
 }
 
@@ -280,10 +290,19 @@ private fun ColumnScope.TaskList(
       }
       else -> {
         val rows = view.visible
-        rows.forEachIndexed { i, row ->
+        fun taskRows(rows: List<TaskRow>, dueLabel: (TaskRow) -> String?) = rows.forEachIndexed { i, row ->
           item(WidgetMath.stableId(row.task.id)) {
-            TaskRowView(row, row.task.id in inFlight, i < rows.lastIndex, config, colors, dims, env)
+            TaskRowView(row, dueLabel(row), row.task.id in inFlight, i < rows.lastIndex, config, colors, dims, env)
           }
+        }
+        if (config.dueFilter == DueFilter.UPCOMING) {
+          Upcoming.sections(rows, now).forEach { section ->
+            item(WidgetMath.stableId("__section_${section.title}")) { SectionHeading(section, colors, dims) }
+            // The heading already gives the date, except under Overdue.
+            taskRows(section.rows) { r -> r.task.dueMs?.takeIf { section.due == DueClass.OVERDUE }?.let { Upcoming.shortDate(it, now) } }
+          }
+        } else {
+          taskRows(rows) { it.due?.label }
         }
         if (view.total > rows.size) {
           item(WidgetMath.stableId("__more")) {
@@ -330,6 +349,7 @@ private fun Header(
         } else {
           listOfNotNull(
             state.snapshot.workspaceName.takeIf { it.isNotBlank() },
+            context.getString(R.string.w_updated, UPDATED_FORMAT.format(Date(state.snapshot.fetchedAtMs))).takeIf { state.snapshot.fetchedAtMs > 0 },
             context.getString(R.string.w_filtered).takeIf { view.anyConstrained },
             context.getString(R.string.w_offline).takeIf { state.snapshot.offline },
           ).joinToString(" • ")
@@ -529,9 +549,37 @@ private fun ActionPill(
   }
 }
 
+/** "Overdue", "Today · Thursday 12-10": the heading of one day, with "Nothing due" under an empty Today. */
+@Composable
+private fun SectionHeading(section: UpcomingSection, colors: WidgetColors, dims: Dims) {
+  val color = when (section.due) {
+    DueClass.OVERDUE -> colors.overdue
+    DueClass.TODAY -> colors.accent
+    else -> colors.text
+  }
+  Column(modifier = GlanceModifier.fillMaxWidth().padding(top = 12.dp)) {
+    Row(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+      Text(section.title, style = style(color, dims.meta, bold = true), maxLines = 1)
+      if (section.due == DueClass.OVERDUE) {
+        Spacer(GlanceModifier.width(6.dp))
+        Text(section.rows.size.toString(), style = style(colors.muted, dims.meta), maxLines = 1)
+      }
+    }
+    Box(GlanceModifier.fillMaxWidth().height(1.dp).background(colors.rowDivider)) {}
+    if (section.rows.isEmpty()) {
+      Text(
+        LocalContext.current.getString(R.string.w_nothing_due),
+        modifier = GlanceModifier.padding(vertical = dims.rowPad),
+        style = style(colors.muted, dims.meta),
+      )
+    }
+  }
+}
+
 @Composable
 private fun TaskRowView(
   row: TaskRow,
+  dueLabel: String?,
   inFlight: Boolean,
   divider: Boolean,
   config: WidgetConfig,
@@ -544,10 +592,17 @@ private fun TaskRowView(
   Column(modifier = GlanceModifier.fillMaxWidth()) {
     Row(
       modifier = GlanceModifier.fillMaxWidth().padding(vertical = dims.rowPad)
-        .clickIf(env) { actionStartActivity(Nav.detailIntent(context, env.appWidgetId, task)) },
+        .clickIf(env) {
+          actionStartActivity(
+            when (config.tapAction) {
+              TapAction.CLICKUP -> Nav.clickUpIntent(context, task)
+              TapAction.DETAILS -> Nav.detailIntent(context, env.appWidgetId, task)
+            },
+          )
+        },
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Box(
+      if (config.showCheckCircle) Box(
         modifier = GlanceModifier.padding(end = 10.dp).clickIf(env) {
           actionRunCallback<CompleteTaskAction>(
             actionParametersOf(
@@ -567,7 +622,7 @@ private fun TaskRowView(
       Column(modifier = GlanceModifier.defaultWeight()) {
         val listName = task.listName.takeIf { dims.showListName && it.isNotBlank() }
         val requester = task.requester?.takeIf { dims.showRequester && it.isNotBlank() }
-        val due = row.due.takeIf { config.showDueChip }
+        val due = row.due?.takeIf { config.showDueChip && dueLabel != null }
         val prio = task.priority.takeIf { config.showPriority && it != Priority.NONE }
         val tagLabels = task.tags.takeIf { config.showTags && !dims.bp.narrow }.orEmpty().map { WidgetMath.tagLabel(it) }
         val icon = dims.meta * 0.95f
@@ -592,8 +647,11 @@ private fun TaskRowView(
           )
           if (due != null) {
             Spacer(GlanceModifier.width(WidgetMath.PART_GAP_DP.dp))
-            DuePart(due, colors, dims, modifier = GlanceModifier.padding(top = ((dims.task - dims.meta) / 2f).dp))
+            DuePart(due, dueLabel.orEmpty(), colors, dims, modifier = GlanceModifier.padding(top = ((dims.task - dims.meta) / 2f).dp))
           }
+        }
+        if (dims.showSnippet && task.snippet.isNotEmpty()) {
+          Text(task.snippet, style = style(colors.muted, dims.meta), maxLines = 1)
         }
         val tagsMeta = layout.tags == WidgetMath.Slot.META_LINE
         if (listName != null || requester != null || prio != null || tagsMeta) {
@@ -634,7 +692,7 @@ private fun TaskRowView(
 
 /** Calendar icon + due label in its urgency color. */
 @Composable
-private fun DuePart(due: DueInfo, colors: WidgetColors, dims: Dims, modifier: GlanceModifier = GlanceModifier) {
+private fun DuePart(due: DueInfo, label: String, colors: WidgetColors, dims: Dims, modifier: GlanceModifier = GlanceModifier) {
   val color = when (due.cls) {
     DueClass.OVERDUE -> colors.overdue
     DueClass.TODAY -> colors.today
@@ -644,7 +702,7 @@ private fun DuePart(due: DueInfo, colors: WidgetColors, dims: Dims, modifier: Gl
   Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
     Icon(R.drawable.ic_w_calendar, color, (dims.meta * 0.95f).dp)
     Spacer(GlanceModifier.width(3.dp))
-    Text(due.label, style = style(color, dims.meta, bold = true), maxLines = 1)
+    Text(label, style = style(color, dims.meta, bold = true), maxLines = 1)
   }
 }
 

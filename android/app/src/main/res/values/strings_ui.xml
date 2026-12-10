@@ -96,6 +96,9 @@
     <string name="ui_show_due_chip">Show due date chip</string>
     <string name="ui_show_priority_star">Show priority star</string>
     <string name="ui_show_priority">Show priority</string>
+    <string name="ui_show_snippet">Show start of description</string>
+    <string name="ui_show_check_circle">Show check circle (completes the task in ClickUp)</string>
+    <string name="ui_tap_action">Tapping a task</string>
     <string name="ui_show_tags">Show tags</string>
     <string name="ui_bg_image">Background image</string>
     <string name="ui_pick_image">Choose image</string>

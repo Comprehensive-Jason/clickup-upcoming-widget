@@ -108,8 +108,47 @@ class ClickUpApiTest {
     val url = req.requestUrl!!
     assertEquals("183", url.queryParameter("assignees[]"))
     assertEquals("false", url.queryParameter("include_closed"))
-    assertEquals("false", url.queryParameter("subtasks"))
+    assertEquals("true", url.queryParameter("subtasks"))
     assertEquals("due_date", url.queryParameter("order_by"))
+  }
+
+  @Test
+  fun listMode_includesSubtasks() = runTest {
+    route("GET /list/55/task", """{"tasks":[]}""")
+    route("GET /list/55", """{"id":"55","statuses":[]}""")
+    api().fetchTasks(WidgetConfig(listId = "55"))
+    assertEquals("true", requests("/list/55/task").single().requestUrl!!.queryParameter("subtasks"))
+  }
+
+  @Test
+  fun description_keepsAShortSingleLineSnippet() = runTest {
+    val long = "word ".repeat(100)
+    route(
+      "GET /team/9001/task",
+      """{"tasks":[
+        {"id":"a","name":"A","text_content":"First line.\n\n  Second line."},
+        {"id":"b","name":"B","text_content":null,"description":"Fallback"},
+        {"id":"c","name":"C"},
+        {"id":"d","name":"D","text_content":"$long"}
+      ]}""",
+    )
+    val tasks = api().fetchTasks(WidgetConfig()).tasks
+    assertEquals(listOf("First line. Second line.", "Fallback", ""), tasks.take(3).map { it.snippet })
+    assertEquals(200, tasks[3].snippet.length)
+  }
+
+  @Test
+  fun description_dropsTheAiProvenanceStamp() = runTest {
+    route(
+      "GET /team/9001/task",
+      """{"tasks":[
+        {"id":"a","name":"A","text_content":"Claude: created 2026-11-29.\n\nEarly-bird pricing ends soon."},
+        {"id":"b","name":"B","text_content":"Claude: added 2026-12-09 from the notes on the poster. She will email."},
+        {"id":"c","name":"C","text_content":"Claude: the plan is to wait."}
+      ]}""",
+    )
+    val snippets = api().fetchTasks(WidgetConfig()).tasks.map { it.snippet }
+    assertEquals(listOf("Early-bird pricing ends soon.", "She will email.", "Claude: the plan is to wait."), snippets)
   }
 
   @Test

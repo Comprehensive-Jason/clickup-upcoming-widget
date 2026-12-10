@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">ClickUp Tasks</string>
-    <string name="widget_name">ClickUp Tasks</string>
-    <string name="widget_description">Your open ClickUp tasks with due dates, priorities and quick-complete</string>
+    <string name="app_name">ClickUp Upcoming</string>
+    <string name="widget_name">ClickUp Upcoming</string>
+    <string name="widget_description">Your ClickUp tasks by day: overdue, today, and upcoming</string>
 </resources>

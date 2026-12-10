@@ -64,6 +64,8 @@ data class TaskItem(
   /** Web URL of the task (https://app.clickup.com/t/<id>). */
   val url: String? = null,
   val parentId: String? = null,
+  /** Start of the description on one line, possibly empty. */
+  val snippet: String = "",
   /** Workspace (team) id the task belongs to */
   val teamId: String? = null,
 ) {

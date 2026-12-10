@@ -43,7 +43,7 @@ class TaskLogicTest {
 
   private fun view(
     tasks: List<TaskItem>,
-    config: WidgetConfig = WidgetConfig(statusDefault = ""),
+    config: WidgetConfig = WidgetConfig(dueFilter = DueFilter.ALL, statusDefault = ""),
     statuses: Set<String>? = null,
     prios: Set<String>? = null,
     listStatuses: List<TaskStatus> = emptyList(),
@@ -392,31 +392,31 @@ class TaskLogicTest {
   private fun many(n: Int) = (1..n).map { task("t%03d".format(it)) }
 
   @Test fun maxTasks_truncatesButTotalIsFull() {
-    val v = view(many(20), WidgetConfig(maxTasks = 5, statusDefault = ""))
+    val v = view(many(20), WidgetConfig(dueFilter = DueFilter.ALL, maxTasks = 5, statusDefault = ""))
     assertEquals(5, v.visible.size)
     assertEquals(20, v.total)
     assertEquals(listOf("t001", "t002", "t003", "t004", "t005"), v.ids())
   }
 
   @Test fun maxTasks_clampedUpToThree() {
-    assertEquals(3, view(many(10), WidgetConfig(maxTasks = 2, statusDefault = "")).visible.size)
-    assertEquals(3, view(many(10), WidgetConfig(maxTasks = 0, statusDefault = "")).visible.size)
-    assertEquals(3, view(many(10), WidgetConfig(maxTasks = -5, statusDefault = "")).visible.size)
+    assertEquals(3, view(many(10), WidgetConfig(dueFilter = DueFilter.ALL, maxTasks = 2, statusDefault = "")).visible.size)
+    assertEquals(3, view(many(10), WidgetConfig(dueFilter = DueFilter.ALL, maxTasks = 0, statusDefault = "")).visible.size)
+    assertEquals(3, view(many(10), WidgetConfig(dueFilter = DueFilter.ALL, maxTasks = -5, statusDefault = "")).visible.size)
   }
 
   @Test fun maxTasks_clampedDownToFifty() {
-    val v = view(many(80), WidgetConfig(maxTasks = 99, statusDefault = ""))
+    val v = view(many(80), WidgetConfig(dueFilter = DueFilter.ALL, maxTasks = 99, statusDefault = ""))
     assertEquals(50, v.visible.size)
     assertEquals(80, v.total)
   }
 
   @Test fun maxTasks_boundsExact() {
-    assertEquals(3, view(many(10), WidgetConfig(maxTasks = 3, statusDefault = "")).visible.size)
-    assertEquals(50, view(many(60), WidgetConfig(maxTasks = 50, statusDefault = "")).visible.size)
+    assertEquals(3, view(many(10), WidgetConfig(dueFilter = DueFilter.ALL, maxTasks = 3, statusDefault = "")).visible.size)
+    assertEquals(50, view(many(60), WidgetConfig(dueFilter = DueFilter.ALL, maxTasks = 50, statusDefault = "")).visible.size)
   }
 
   @Test fun maxTasks_fewerTasksThanMax() {
-    assertEquals(2, view(many(2), WidgetConfig(maxTasks = 12, statusDefault = "")).visible.size)
+    assertEquals(2, view(many(2), WidgetConfig(dueFilter = DueFilter.ALL, maxTasks = 12, statusDefault = "")).visible.size)
   }
 
   // ---- buildView: status / priority selection ----
@@ -429,7 +429,7 @@ class TaskLogicTest {
   )
 
   @Test fun nullStatusSelection_resolvedFromConfigDefault() {
-    val v = view(statusTasks, WidgetConfig(statusDefault = "In-Progress"))
+    val v = view(statusTasks, WidgetConfig(dueFilter = DueFilter.ALL, statusDefault = "In-Progress"))
     assertEquals(setOf("In-Progress"), v.resolvedStatusSelection)
     assertEquals(setOf("In-Progress"), v.selectedStatuses)
     assertEquals(listOf("p1", "p2"), v.ids())
@@ -439,20 +439,20 @@ class TaskLogicTest {
   }
 
   @Test fun nullStatusSelection_blankDefaultMeansAllAndUnconstrained() {
-    val v = view(statusTasks, WidgetConfig(statusDefault = ""))
+    val v = view(statusTasks, WidgetConfig(dueFilter = DueFilter.ALL, statusDefault = ""))
     assertEquals(setOf("Open", "In-Progress", "Review"), v.resolvedStatusSelection)
     assertEquals(4, v.total)
     assertFalse(v.anyConstrained)
   }
 
   @Test fun nullStatusSelection_noMatchingDefaultMeansAll() {
-    val v = view(statusTasks, WidgetConfig(statusDefault = "Blocked"))
+    val v = view(statusTasks, WidgetConfig(dueFilter = DueFilter.ALL, statusDefault = "Blocked"))
     assertEquals(4, v.total)
     assertFalse(v.anyConstrained)
   }
 
   @Test fun explicitStatusSelection_isNotResolvedAndIgnoresDefault() {
-    val v = view(statusTasks, WidgetConfig(statusDefault = "In-Progress"), statuses = setOf("Review"))
+    val v = view(statusTasks, WidgetConfig(dueFilter = DueFilter.ALL, statusDefault = "In-Progress"), statuses = setOf("Review"))
     assertNull(v.resolvedStatusSelection)
     assertEquals(listOf("r1"), v.ids())
     assertEquals(setOf("Review"), v.selectedStatuses)
@@ -513,7 +513,7 @@ class TaskLogicTest {
       task("u", prio = Priority.URGENT), task("h", prio = Priority.HIGH),
       task("n", prio = Priority.NORMAL), task("x"),
     )
-    val v = view(tasks, WidgetConfig(priorityDefault = PriorityDefault.HIGH, statusDefault = ""))
+    val v = view(tasks, WidgetConfig(dueFilter = DueFilter.ALL, priorityDefault = PriorityDefault.HIGH, statusDefault = ""))
     assertEquals(setOf("urgent", "high"), v.resolvedPrioritySelection)
     assertEquals(setOf("urgent", "high"), v.selectedPriorities)
     assertEquals(listOf("u", "h"), v.ids())
@@ -522,7 +522,7 @@ class TaskLogicTest {
 
   @Test fun nullPriority_allDefaultIsUnconstrained() {
     val tasks = listOf(task("u", prio = Priority.URGENT), task("x"))
-    val v = view(tasks, WidgetConfig(priorityDefault = PriorityDefault.ALL, statusDefault = ""))
+    val v = view(tasks, WidgetConfig(dueFilter = DueFilter.ALL, priorityDefault = PriorityDefault.ALL, statusDefault = ""))
     assertEquals(2, v.total)
     assertFalse(v.anyConstrained)
     assertEquals(setOf("urgent", "none"), v.selectedPriorities)
@@ -530,7 +530,7 @@ class TaskLogicTest {
 
   @Test fun nullPriority_defaultWithNoPresentOverlapIsUnconstrained() {
     val tasks = listOf(task("l", prio = Priority.LOW), task("x"))
-    val v = view(tasks, WidgetConfig(priorityDefault = PriorityDefault.URGENT, statusDefault = ""))
+    val v = view(tasks, WidgetConfig(dueFilter = DueFilter.ALL, priorityDefault = PriorityDefault.URGENT, statusDefault = ""))
     assertEquals(2, v.total)
     assertFalse(v.anyConstrained)
     assertTrue(v.selectedPriorities.isEmpty())
@@ -626,7 +626,7 @@ class TaskLogicTest {
 
   @Test fun statusDefaultMatchesNormalizedPresentName() {
     val tasks = listOf(task("1", status = "Open"), task("2", status = "In Progress", type = "custom"))
-    val v = view(tasks, WidgetConfig(statusDefault = "in-progress"))
+    val v = view(tasks, WidgetConfig(dueFilter = DueFilter.ALL, statusDefault = "in-progress"))
     assertEquals(setOf("In Progress"), v.selectedStatuses)
     assertEquals(listOf("2"), v.ids())
   }

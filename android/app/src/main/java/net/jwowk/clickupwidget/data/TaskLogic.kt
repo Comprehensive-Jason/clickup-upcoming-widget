@@ -148,6 +148,8 @@ object TaskLogic {
   ): TaskListView {
     var rows = tasks.map { TaskRow(it, dueInfo(it.dueMs, nowMs, zone, locale)) }
     rows = when (config.dueFilter) {
+      // ClickUp still returns "done"-type tasks with include_closed=false; a finished task isn't overdue.
+      DueFilter.UPCOMING -> rows.filter { it.due != null && !it.task.isDone }
       DueFilter.ALL -> rows
       DueFilter.TODAY -> rows.filter { it.due != null && it.due.sort <= 0 }
       DueFilter.WEEK -> rows.filter { it.due != null && it.due.sort <= 7 }

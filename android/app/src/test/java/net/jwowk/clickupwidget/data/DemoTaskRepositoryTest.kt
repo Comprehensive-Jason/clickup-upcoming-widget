@@ -34,7 +34,7 @@ class DemoTaskRepositoryTest {
     val fetch = repo.fetchTasks(WidgetConfig())
     assertEquals(DemoTaskRepository.SAMPLE_WORKSPACE_NAME, fetch.workspaceName)
     assertTrue(fetch.listStatuses.isEmpty())
-    val view = TaskLogic.buildView(fetch.tasks, WidgetConfig(dueFilter = DueFilter.ALL), null, null, fetch.listStatuses, now)
+    val view = TaskLogic.buildView(fetch.tasks, WidgetConfig(dueFilter = DueFilter.ALL, statusDefault = "In-Progress"), null, null, fetch.listStatuses, now)
     assertTrue(view.total in 2..6)
   }
 

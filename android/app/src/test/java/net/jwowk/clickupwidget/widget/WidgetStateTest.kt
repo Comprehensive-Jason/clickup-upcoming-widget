@@ -1,6 +1,7 @@
 package net.jwowk.clickupwidget.widget
 
 import net.jwowk.clickupwidget.data.model.LoadState
+import net.jwowk.clickupwidget.data.model.DueFilter
 import net.jwowk.clickupwidget.data.model.Priority
 import net.jwowk.clickupwidget.data.model.TaskItem
 import net.jwowk.clickupwidget.data.model.WidgetConfig
@@ -17,7 +18,7 @@ class WidgetStateTest {
   )
 
   private fun state(statuses: Set<String>?, priorities: Set<String>? = null, open: Boolean = false) = WidgetState(
-    config = WidgetConfig(statusDefault = ""),
+    config = WidgetConfig(dueFilter = DueFilter.ALL, statusDefault = ""),
     snapshot = WidgetSnapshot(loadState = LoadState.READY, tasks = tasks),
     ui = WidgetUiState(filterBarOpen = open, selectedStatuses = statuses, selectedPriorities = priorities),
   )

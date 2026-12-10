@@ -5,6 +5,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Lets us see whether the ClickUp app is installed, to open tasks in it. -->
+    <queries>
+        <package android:name="co.mangotechnologies.clickup" />
+    </queries>
+
     <!-- allowBackup=false: the ClickUp API token must never leave the device via cloud/device backup. -->
     <application
         android:name=".ClickUpWidgetApp"

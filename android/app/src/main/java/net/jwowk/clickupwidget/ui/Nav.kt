@@ -16,6 +16,9 @@ object Nav {
   /** JSON of the tapped [TaskItem] so the detail screen renders instantly before fetching more. */
   const val EXTRA_TASK_JSON = "net.jwowk.clickupwidget.extra.TASK_JSON"
 
+  /** From https://app.clickup.com/.well-known/assetlinks.json. */
+  private const val CLICKUP_APP = "co.mangotechnologies.clickup"
+
   private val json = Json { ignoreUnknownKeys = true }
 
   /**
@@ -28,6 +31,17 @@ object Nav {
       .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
       .putExtra(EXTRA_TASK_JSON, json.encodeToString(TaskItem.serializer(), task))
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+
+  /**
+   * [task] in the ClickUp app when it's installed and takes the link, otherwise wherever the link opens.
+   * Naming the app skips Android's browser-or-app choice, which can go to a ClickUp PWA instead.
+   */
+  fun clickUpIntent(context: Context, task: TaskItem): Intent {
+    val view = Intent(Intent.ACTION_VIEW, Uri.parse(task.url ?: "https://app.clickup.com/t/${task.id}"))
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val inApp = Intent(view).setPackage(CLICKUP_APP)
+    return if (context.packageManager.resolveActivity(inApp, 0) != null) inApp else view
+  }
 
   fun taskFromIntent(intent: Intent): TaskItem? =
     intent.getStringExtra(EXTRA_TASK_JSON)?.let {
