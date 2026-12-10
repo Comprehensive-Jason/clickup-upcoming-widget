@@ -1,3 +1,19 @@
+# ClickUp Upcoming (Jason's fork)
+
+A personal fork of [joshuawowk/icue-widget-clickup](https://github.com/joshuawowk/icue-widget-clickup) (MIT), branch `upcoming`. Only `android/` differs. The original README follows below.
+
+- **Upcoming layout** (the new default for "Show"): Overdue, then Today, then each following day. Undated and finished tasks stay out. Logic and headings: `data/Upcoming.kt`.
+- **Tapping a task opens ClickUp**; the original details sheet is a widget setting.
+- **Rows show** the start of the description (minus any "Claude: created 2026-11-29." stamp) and, under Overdue, the due date. Subtasks are included.
+- **Read-only by default:** the check circle that completes a task is a widget setting, off.
+- Dates are ISO, and the subtitle says when the widget last updated.
+
+Build with `./gradlew testDebugUnitTest assembleRelease` (JDK 21). `release.jks` and `keystore.properties` sign releases; both are ignored by git. Without that same key, a new build can't update the installed app, only replace it after an uninstall.
+
+Take upstream changes with `git fetch upstream && git merge upstream/main`.
+
+---
+
 # ClickUp Tasks — Android home-screen widget
 
 The Android sibling of the iCUE widget in the repo root: a glanceable, **My Day**-style list of your
