@@ -4,7 +4,7 @@ A personal fork of [joshuawowk/icue-widget-clickup](https://github.com/joshuawow
 
 - **Upcoming layout** (the new default for "Show"): Overdue, then Today, then each following day. Undated and finished tasks stay out. Logic and headings: `data/Upcoming.kt`.
 - **Tapping a task opens ClickUp**; the original details sheet is a widget setting.
-- **Looks like Todoist's Upcoming widget:** a two-line row with a priority-colored ring, then the date, a description icon, ClickUp's status badge, and tags, with the list at the right. The status and list icons are ClickUp's own, from its web app. Colors are in `style/Palettes.kt` (`TodoistDark`, `TodoistLight`); sizes are in `Dims` in `widget/WidgetContent.kt`. Subtasks are included.
+- **Looks like Todoist's Upcoming widget:** a two-line row with ClickUp's status circle (dashed, half filled, or checked) in the priority color, then the date, a description icon, ClickUp's status badge, and tags, with the list at the right. The status and list icons are ClickUp's own, from its web app. Colors are in `style/Palettes.kt` (`TodoistDark`, `TodoistLight`); sizes are in `Dims` in `widget/WidgetContent.kt`. Subtasks are included.
 - **Read-only by default:** tapping the ring to complete a task is a widget setting, off.
 - Dates follow Todoist's format ("Nov 28"). When a refresh fails, the header says "offline" and when it last updated.
 

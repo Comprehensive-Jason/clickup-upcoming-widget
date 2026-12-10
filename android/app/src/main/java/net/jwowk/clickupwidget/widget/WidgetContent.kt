@@ -636,7 +636,7 @@ private fun TaskRowView(
   }
 }
 
-/** The ring in the task's priority color. A plain part of the row unless the settings let it complete the task. */
+/** ClickUp's status circle, in the task's priority color. A plain part of the row unless the settings let it complete the task. */
 @Composable
 private fun Ring(task: TaskItem, inFlight: Boolean, config: WidgetConfig, colors: WidgetColors, dims: Dims, env: WidgetEnv) {
   val context = LocalContext.current
@@ -652,11 +652,7 @@ private fun Ring(task: TaskItem, inFlight: Boolean, config: WidgetConfig, colors
   Box(modifier = GlanceModifier.padding(end = dims.ringGap).then(if (config.showCheckCircle) complete else GlanceModifier)) {
     Image(
       provider = ImageProvider(
-        when {
-          inFlight -> R.drawable.ic_w_check_circle
-          priority != null -> R.drawable.ic_w_ring_priority
-          else -> R.drawable.ic_w_ring
-        },
+        if (inFlight) R.drawable.ic_w_status_done else statusIcon(task),
       ),
       contentDescription = when {
         config.showCheckCircle -> context.getString(if (inFlight) R.string.w_cd_completing else R.string.w_cd_complete)
@@ -748,7 +744,14 @@ private const val MAX_TAGS = 4
 /** The list name never shrinks below this share of its line. */
 private const val MIN_LIST_SHARE = 0.36f
 
-/** ClickUp's status badge: dashed circle to start, filled circle under way, check when done, on the status color. */
+/** ClickUp's status circle: dashed to start, half filled under way, checked when done. */
+private fun statusIcon(task: TaskItem): Int = when {
+  task.isDone -> R.drawable.ic_w_status_done
+  task.statusType == "open" || task.statusType == "unstarted" -> R.drawable.ic_w_status_open
+  else -> R.drawable.ic_w_status_active
+}
+
+/** ClickUp's status badge: its circle and name on the status color. */
 @Composable
 private fun StatusBadge(name: String, task: TaskItem, colors: WidgetColors, dims: Dims) {
   val fill = TaskLogic.parseColor(task.statusColorHex)
@@ -765,11 +768,7 @@ private fun StatusBadge(name: String, task: TaskItem, colors: WidgetColors, dims
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Icon(
-        when {
-          task.isDone -> R.drawable.ic_w_status_done
-          task.statusType == "open" || task.statusType == "unstarted" -> R.drawable.ic_w_status_open
-          else -> R.drawable.ic_w_status_active
-        },
+        statusIcon(task),
         if (plain) colors.muted else ink,
         (10f * dims.scale).dp,
       )
