@@ -419,6 +419,7 @@ class ClickUpApi(
         requesterColorHex = requester?.second,
         url = o.str("url"),
         parentId = o.str("parent"),
+        estimateMs = o.long("time_estimate")?.takeIf { it > 0 },
         snippet = snippet(o.str("text_content") ?: o.str("description")),
         teamId = o.str("team_id") ?: inherit?.teamId,
       )

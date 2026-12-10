@@ -21,7 +21,8 @@ class DemoTaskRepositoryTest {
     val classes = tasks.map { TaskLogic.dueInfo(it.dueMs, now)?.cls }
     assertEquals(1, classes.count { it == DueClass.OVERDUE })
     assertEquals(2, classes.count { it == DueClass.TODAY })
-    assertEquals(2, classes.count { it == DueClass.SOON })
+    assertEquals(1, classes.count { it == DueClass.TOMORROW })
+    assertEquals(1, classes.count { it == DueClass.SOON })
     assertEquals(1, classes.count { it == DueClass.LATER })
     assertEquals(2, classes.count { it == null })
     assertEquals(Priority.URGENT, tasks.first { TaskLogic.dueInfo(it.dueMs, now)?.cls == DueClass.OVERDUE }.priority)

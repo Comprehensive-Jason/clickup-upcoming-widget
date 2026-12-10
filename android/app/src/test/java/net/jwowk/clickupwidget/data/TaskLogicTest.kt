@@ -89,7 +89,7 @@ class TaskLogicTest {
     val nowLate = ms(2026, 6, 10, 23, 59, 59)
     assertEquals(DueClass.TODAY, due(ms(2026, 6, 10, 23, 59, 59), nowLate)!!.cls)
     val tomorrow = due(ms(2026, 6, 11, 0, 0, 0), nowLate)!!
-    assertEquals(DueClass.SOON, tomorrow.cls)
+    assertEquals(DueClass.TOMORROW, tomorrow.cls)
     assertEquals("Tomorrow", tomorrow.label)
     assertEquals(1.0, tomorrow.sort, 0.0)
   }
@@ -115,7 +115,7 @@ class TaskLogicTest {
 
   @Test fun dueInfo_tomorrow() {
     val d = due(ms(2026, 6, 11, 8))!!
-    assertEquals(DueClass.SOON, d.cls)
+    assertEquals(DueClass.TOMORROW, d.cls)
     assertEquals("Tomorrow", d.label)
     assertEquals(1.0, d.sort, 0.0)
   }

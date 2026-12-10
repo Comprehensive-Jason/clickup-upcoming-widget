@@ -18,16 +18,38 @@ data class RawPalette(
   val overdue: Long,
   /** Due chip: today. */
   val today: Long,
-  /** Due chip: tomorrow / within a week. */
+  /** Due date: within a week. */
   val soon: Long,
   /** "All clear" check icon. */
   val ok: Long,
   /** Error text/icon. */
   val error: Long,
   val isDark: Boolean,
+  /** Due date: tomorrow. */
+  val tomorrow: Long = soon,
+  /** Header band. */
+  val header: Long = background,
+  val divider: Long = Palettes.withAlpha(text, if (isDark) 0.14f else 0.12f),
+  val muted: Long = Palettes.withAlpha(text, 0.58f),
 )
 
 object Palettes {
+  /** Read off Todoist's dark widget, except the accent: ClickUp's purple, to tell the two widgets apart. */
+  val TodoistDark = RawPalette(
+    background = 0xFF1F1F1F, header = 0xFF262626, divider = 0xFF363636,
+    text = 0xFFFFFFFF, muted = 0xFFCCCCCC, accent = 0xFF9283F8,
+    overdue = 0xFFFF7066, today = 0xFF25B84C, tomorrow = 0xFFFF9A14, soon = 0xFFA970FF,
+    ok = 0xFF25B84C, error = 0xFFFF7066, isDark = true,
+  )
+
+  /** Todoist's light colors. */
+  val TodoistLight = RawPalette(
+    background = 0xFFFFFFFF, header = 0xFFFAFAFA, divider = 0xFFE6E6E6,
+    text = 0xFF202020, muted = 0xFF666666, accent = 0xFF6B5BE6,
+    overdue = 0xFFD1453B, today = 0xFF058527, tomorrow = 0xFFAD6200, soon = 0xFF692EC2,
+    ok = 0xFF058527, error = 0xFFD1453B, isDark = false,
+  )
+
   /** The iCUE widget defaults (ClickUpTasks.css). */
   val ClickUpDark = RawPalette(
     background = 0xFF15161C, text = 0xFFFFFFFF, accent = 0xFF9F8FFF,
@@ -60,35 +82,49 @@ object Palettes {
    */
   fun forConfig(config: WidgetConfig, nightMode: Boolean): RawPalette? = when (config.theme) {
     ThemeMode.SYSTEM -> null
+    ThemeMode.TODOIST -> if (nightMode) TodoistDark else TodoistLight
     ThemeMode.CLICKUP_DARK -> ClickUpDark
     ThemeMode.CLICKUP_LIGHT -> ClickUpLight
     ThemeMode.CLICKUP_AUTO -> if (nightMode) ClickUpDark else ClickUpLight
     ThemeMode.CUSTOM -> custom(config)
   }
 
-  /**
-   * Priority label/flag color: ClickUp's own colors on dark backgrounds; on light backgrounds darker shades,
-   * because ClickUp's yellow (high) and light cyan (normal) are unreadable on white.
-   */
-  fun priorityInk(priority: Priority, onDark: Boolean): Long = if (onDark) {
-    // ClickUp's pure red is hard to read on a dark background.
-    if (priority == Priority.URGENT) 0xFFFF6B6B else priority.chipColor
-  } else when (priority) {
-    Priority.URGENT -> 0xFFDC2626
-    Priority.HIGH -> 0xFFB45309
-    Priority.NORMAL -> 0xFF0369A1
-    Priority.LOW -> 0xFF64748B
-    Priority.NONE -> 0xFF6B7280
+  /** Ring color of a task with [priority], as Todoist colors its four levels; null for the thin gray ring. */
+  fun priorityRing(priority: Priority, onDark: Boolean): Long? = when (priority) {
+    Priority.URGENT -> if (onDark) 0xFFFF7066 else 0xFFD1453B
+    Priority.HIGH -> if (onDark) 0xFFFF9A14 else 0xFFEB8909
+    Priority.NORMAL -> if (onDark) 0xFF5297FF else 0xFF246FE0
+    Priority.LOW, Priority.NONE -> null
+  }
+
+  private val LIST_COLORS = longArrayOf(
+    0xFF5C91FF, 0xFFAF38EB, 0xFF369307, 0xFFE05194, 0xFF158FAD, 0xFFFF9933, 0xFF6ACCBC, 0xFFDC4C3E, 0xFFFAD000, 0xFF884DFF,
+  )
+
+  /** A list's "#" color. ClickUp doesn't send list colors with tasks, so each list gets a fixed one from its id. */
+  fun listColor(listId: String?): Long = LIST_COLORS[(listId.orEmpty().hashCode() and Int.MAX_VALUE) % LIST_COLORS.size]
+
+  /** [argb] moved toward white (or black, on a light background) until it reads as small text on [background]. */
+  fun legible(argb: Long, background: Long): Long {
+    val target = if (isDark(background)) 0xFFL else 0x00L
+    for (step in 0..10) {
+      fun ch(shift: Int): Long { val c = (argb shr shift) and 0xFF; return (c + (target - c) * step / 10) shl shift }
+      val mixed = 0xFF000000 or ch(16) or ch(8) or ch(0)
+      val (a, b) = luminance(mixed) to luminance(background)
+      if ((maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05) >= 4.5) return mixed
+    }
+    return 0xFF000000 or (target shl 16) or (target shl 8) or target
   }
 
   /** Relative luminance < 0.5 → dark. */
-  fun isDark(argb: Long): Boolean {
+  fun isDark(argb: Long): Boolean = luminance(argb) < 0.5
+
+  private fun luminance(argb: Long): Double {
     fun ch(shift: Int): Double {
       val c = ((argb shr shift) and 0xFF) / 255.0
       return if (c <= 0.03928) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
     }
-    val l = 0.2126 * ch(16) + 0.7152 * ch(8) + 0.0722 * ch(0)
-    return l < 0.5
+    return 0.2126 * ch(16) + 0.7152 * ch(8) + 0.0722 * ch(0)
   }
 
   /** [argb] with its alpha replaced by [alpha] (0..1). */

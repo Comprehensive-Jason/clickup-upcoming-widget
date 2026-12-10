@@ -53,7 +53,6 @@ import androidx.glance.unit.ColorProvider
 import androidx.compose.ui.graphics.Color
 import net.jwowk.clickupwidget.R
 import net.jwowk.clickupwidget.data.DueClass
-import net.jwowk.clickupwidget.data.DueInfo
 import net.jwowk.clickupwidget.data.TaskListView
 import net.jwowk.clickupwidget.data.TaskLogic
 import net.jwowk.clickupwidget.data.TaskRow
@@ -65,7 +64,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import net.jwowk.clickupwidget.data.model.LoadState
-import net.jwowk.clickupwidget.data.model.Priority
 import net.jwowk.clickupwidget.data.model.TaskItem
 import net.jwowk.clickupwidget.style.Palettes
 import net.jwowk.clickupwidget.data.model.WidgetConfig
@@ -101,23 +99,24 @@ private class PaintMeasure(private val fontScale: Float) : WidgetMath.TextMeasur
 private class Dims(config: WidgetConfig, widthDp: Float, heightDp: Float, fontScale: Float) {
   val bp = WidgetMath.breakpoints(widthDp, heightDp)
   val scale = WidgetMath.textScale(config.textScale, bp.narrow)
-  val title = 18f * scale
-  val count = 30f * scale
-  val task = 15f * scale
-  val section = 14f * scale
+  // Sizes and insets below are read off Todoist's widget.
+  val title = 17f * scale
+  val count = 24f * scale
+  val task = 14f * scale
+  val section = 15f * scale
   val meta = 12f * scale
   val chip = 11f * scale
-  val circle = (20f * scale).dp
+  val icon = (13f * scale).dp
+  val ring = (19f * scale).dp
   val rowPad = config.density.rowPaddingDp.dp
-  val pad = if (bp.narrow) 12.dp else 14.dp
+  val pad = if (bp.narrow) 10.dp else 14.dp
+  val ringGap = if (bp.narrow) 10.dp else 15.dp
   val contentWidth = widthDp - 2 * pad.value
-  val showStar = config.showPriorityStar && !bp.narrow
   val showListName = config.showListName && !bp.narrow
   val showRequester = config.showRequester && !bp.narrow
-  val showSubtitle = config.showSubtitle && !bp.short
   val showSnippet = config.showSnippet && !bp.narrow
-  /** Estimated width of a row's text column: content minus check circle (+ gap), star (+ gap) and slack. */
-  val textWidth = contentWidth - (if (config.showCheckCircle) circle.value + 10f else 0f) - (if (showStar) 6f + 16f * scale else 0f) - 4f
+  /** Estimated width of a row's text, right of the ring. */
+  val textWidth = contentWidth - 2f - ring.value - ringGap.value
   val measure: WidgetMath.TextMeasure = PaintMeasure(fontScale)
 }
 
@@ -246,21 +245,23 @@ private fun ColumnScope.Ready(state: WidgetState, config: WidgetConfig, colors: 
   val barOpen = state.ui.filterBarOpen
   // The header band stays opaque (full width; the widget's rounded corners clip it); only the list below
   // takes the background opacity / image.
-  Column(
-    modifier = GlanceModifier.fillMaxWidth().background(colors.headerBackground)
-      .padding(start = dims.pad, top = dims.pad, end = dims.pad),
-  ) {
+  Column(modifier = GlanceModifier.fillMaxWidth().background(colors.headerBackground)) {
     Header(state, config, view, barOpen, colors, dims, env)
-    Spacer(GlanceModifier.height(8.dp))
-    Box(GlanceModifier.fillMaxWidth().height(1.dp).background(colors.divider)) {}
   }
-  Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight().padding(start = dims.pad, end = dims.pad, bottom = dims.pad)) {
+  Divider(colors)
+  Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
     if (view.scopedTotal == 0 && !barOpen) {
       Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) { AllClear(colors, dims) }
     } else {
       TaskList(state, config, view, now, barOpen, colors, dims, env)
     }
   }
+}
+
+/** Edge-to-edge hairline. */
+@Composable
+private fun Divider(colors: WidgetColors) {
+  Box(GlanceModifier.fillMaxWidth().height(1.dp).background(colors.divider)) {}
 }
 
 @Composable
@@ -291,19 +292,18 @@ private fun ColumnScope.TaskList(
       }
       else -> {
         val rows = view.visible
-        fun taskRows(rows: List<TaskRow>, dueLabel: (TaskRow) -> String?) = rows.forEachIndexed { i, row ->
+        fun taskRows(rows: List<TaskRow>, underDay: Boolean) = rows.forEach { row ->
           item(WidgetMath.stableId(row.task.id)) {
-            TaskRowView(row, dueLabel(row), row.task.id in inFlight, i < rows.lastIndex, config, colors, dims, env)
+            TaskRowView(row, Upcoming.dateLabel(row.task, now, underDay), row.task.id in inFlight, config, colors, dims, env)
           }
         }
         if (config.dueFilter == DueFilter.UPCOMING) {
           Upcoming.sections(rows, now).forEach { section ->
             item(WidgetMath.stableId("__section_${section.title}")) { SectionHeading(section, colors, dims) }
-            // The heading already gives the date, except under Overdue.
-            taskRows(section.rows) { r -> r.task.dueMs?.takeIf { section.due == DueClass.OVERDUE }?.let { Upcoming.shortDate(it, now) } }
+            taskRows(section.rows, underDay = section.due != DueClass.OVERDUE)
           }
         } else {
-          taskRows(rows) { it.due?.label }
+          taskRows(rows, underDay = false)
         }
         if (view.total > rows.size) {
           item(WidgetMath.stableId("__more")) {
@@ -332,11 +332,27 @@ private fun Header(
 ) {
   val context = LocalContext.current
   val hl = headerLayout(config, dims)
-  Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+  Row(modifier = GlanceModifier.fillMaxWidth().padding(end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (!dims.bp.narrow) {
+      Box(
+        modifier = GlanceModifier.height(hl.buttonDp.dp).padding(start = dims.pad + 3.dp, end = 4.dp).clickIf(env) { actionStartActivity(Nav.clickUpHomeIntent(context)) },
+        contentAlignment = Alignment.CenterStart,
+      ) {
+        Image(
+          provider = ImageProvider(R.drawable.ic_w_clickup),
+          contentDescription = context.getString(R.string.w_open_clickup),
+          modifier = GlanceModifier.size((19f * dims.scale).dp),
+          colorFilter = ColorFilter.tint(colors.accent),
+        )
+      }
+    }
     // The title area toggles the filter bar; the right-hand controls have their own taps.
-    Column(modifier = GlanceModifier.defaultWeight().clickIf(env) { actionRunCallback<ToggleFilterBarAction>() }) {
+    Column(
+      modifier = GlanceModifier.defaultWeight().padding(start = dims.pad, top = 4.dp, bottom = 4.dp)
+        .clickIf(env) { actionRunCallback<ToggleFilterBarAction>() },
+    ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(config.title.ifBlank { "My Tasks" }, style = style(colors.text, dims.title, bold = true), maxLines = 1)
+        Text(config.title.ifBlank { "My Tasks" }, style = style(colors.accent, dims.title, bold = true), maxLines = 1)
         Spacer(GlanceModifier.width(4.dp))
         Icon(if (barOpen) R.drawable.ic_w_chevron_up else R.drawable.ic_w_chevron_down, colors.accent, (18f * dims.scale).dp)
         if (view.anyConstrained) {
@@ -344,15 +360,16 @@ private fun Header(
           Icon(R.drawable.ic_w_dot, colors.accent, 7.dp)
         }
       }
-      if (dims.showSubtitle) {
+      // With no subtitle the widget still has to say that what it shows may be out of date.
+      if (state.snapshot.offline || config.showSubtitle && !dims.bp.short) {
         val sub = if (state.ui.refreshing) {
           context.getString(R.string.w_refreshing)
         } else {
           listOfNotNull(
-            state.snapshot.workspaceName.takeIf { it.isNotBlank() },
+            state.snapshot.workspaceName.takeIf { config.showSubtitle && it.isNotBlank() },
+            context.getString(R.string.w_offline).takeIf { state.snapshot.offline },
             context.getString(R.string.w_updated, UPDATED_FORMAT.format(Date(state.snapshot.fetchedAtMs))).takeIf { state.snapshot.fetchedAtMs > 0 },
             context.getString(R.string.w_filtered).takeIf { view.anyConstrained },
-            context.getString(R.string.w_offline).takeIf { state.snapshot.offline },
           ).joinToString(" • ")
         }
         if (sub.isNotEmpty()) Text(sub, style = style(colors.muted, dims.meta), maxLines = 1)
@@ -361,19 +378,17 @@ private fun Header(
     // Narrow widgets drop the count / "tasks" word / Refresh so the title keeps its room.
     if (hl.showCount) {
       Spacer(GlanceModifier.width(8.dp))
-      Row(verticalAlignment = Alignment.Bottom) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
         Text(view.total.toString(), style = style(colors.accent, dims.count, bold = true), maxLines = 1)
         if (hl.showTasksWord) {
           Spacer(GlanceModifier.width(4.dp))
           Text(
             context.getString(if (view.total == 1) R.string.w_task_one else R.string.w_task_many),
-            modifier = GlanceModifier.padding(bottom = (4f * dims.scale).dp),
             style = style(colors.muted, dims.meta),
           )
         }
       }
     }
-    Spacer(GlanceModifier.width(4.dp))
     if (hl.showRefresh) {
       HeaderButton(
         R.drawable.ic_w_refresh, context.getString(R.string.w_cd_refresh),
@@ -381,7 +396,7 @@ private fun Header(
         if (state.ui.refreshing) null else ({ actionRunCallback<RefreshAction>() }),
       )
     }
-    HeaderButton(R.drawable.ic_w_add, context.getString(R.string.w_cd_new_task), colors.accent, hl.buttonDp, dims, env) {
+    HeaderButton(R.drawable.ic_w_plus_circle, context.getString(R.string.w_cd_new_task), colors.accent, hl.buttonDp, dims, env) {
       actionStartActivity(Nav.newTaskIntent(context, env.appWidgetId))
     }
   }
@@ -390,7 +405,7 @@ private fun Header(
 private fun headerLayout(config: WidgetConfig, dims: Dims) =
   WidgetMath.headerLayout(dims.contentWidth, dims.scale, config.showCount, dims.bp.short || dims.bp.narrow)
 
-/** A square tap target ([sizeDp], 32 or 28) with a centered icon, for the header's Refresh and New-task buttons. */
+/** A square tap target ([sizeDp]) with a centered icon, for the header's Refresh and New-task buttons. */
 @Composable
 private fun HeaderButton(
   @DrawableRes icon: Int,
@@ -405,7 +420,7 @@ private fun HeaderButton(
     Image(
       provider = ImageProvider(icon),
       contentDescription = description,
-      modifier = GlanceModifier.size((18f * dims.scale).dp),
+      modifier = GlanceModifier.size((24f * dims.scale).dp),
       colorFilter = ColorFilter.tint(tint),
     )
   }
@@ -444,14 +459,14 @@ private fun LazyListScope.filterBar(
     item(WidgetMath.stableId("__label_$key")) {
       Text(
         label,
-        modifier = GlanceModifier.padding(top = 8.dp, bottom = 4.dp),
+        modifier = GlanceModifier.padding(start = dims.pad, top = 8.dp, bottom = 4.dp),
         style = style(colors.muted, dims.chip, bold = true),
       )
     }
     val widths = chips.map { WidgetMath.chipWidthDp(it.label, dims.chip) }
     WidgetMath.wrapRows(widths, dims.contentWidth).forEachIndexed { r, idx ->
       item(WidgetMath.stableId("__chips_${key}_$r")) {
-        Row(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        Row(modifier = GlanceModifier.fillMaxWidth().padding(start = dims.pad, end = dims.pad, bottom = 4.dp)) {
           idx.forEach { i -> Chip(chips[i], colors, dims, env) }
         }
       }
@@ -459,7 +474,7 @@ private fun LazyListScope.filterBar(
   }
   // Actions first: on small widgets the chip rows push anything below them out of view.
   item(WidgetMath.stableId("__actions")) {
-    Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp)) {
+    Row(modifier = GlanceModifier.fillMaxWidth().padding(start = dims.pad, end = dims.pad, top = 8.dp, bottom = 2.dp)) {
       // The header drops its Refresh button when narrow; keep it reachable here.
       if (showRefreshPill) {
         ActionPill(
@@ -500,9 +515,7 @@ private fun LazyListScope.filterBar(
     },
   )
   item(WidgetMath.stableId("__filterbar_end")) {
-    Box(GlanceModifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)) {
-      Box(GlanceModifier.fillMaxWidth().height(1.dp).background(colors.rowDivider)) {}
-    }
+    Column(GlanceModifier.fillMaxWidth().padding(top = 6.dp)) { Divider(colors) }
   }
 }
 
@@ -550,39 +563,26 @@ private fun ActionPill(
   }
 }
 
-/** "Overdue", "Today · Thursday 12-10": the heading of one day, with "Nothing due" under an empty Today. */
+/** "Overdue", "Thursday, Dec 10 • Today": the heading of one day. */
 @Composable
 private fun SectionHeading(section: UpcomingSection, colors: WidgetColors, dims: Dims) {
-  val color = when (section.due) {
-    DueClass.OVERDUE -> colors.overdue
-    DueClass.TODAY -> colors.accent
-    else -> colors.text
-  }
-  Column(modifier = GlanceModifier.fillMaxWidth().padding(top = 14.dp)) {
-    Row(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text(section.title, style = style(color, dims.section, bold = true), maxLines = 1)
-      if (section.due == DueClass.OVERDUE) {
-        Spacer(GlanceModifier.width(6.dp))
-        Text(section.rows.size.toString(), style = style(colors.muted, dims.section), maxLines = 1)
-      }
-    }
-    Box(GlanceModifier.fillMaxWidth().height(1.dp).background(colors.rowDivider)) {}
-    if (section.rows.isEmpty()) {
-      Text(
-        LocalContext.current.getString(R.string.w_nothing_due),
-        modifier = GlanceModifier.padding(vertical = dims.rowPad),
-        style = style(colors.muted, dims.meta),
-      )
-    }
+  Column(modifier = GlanceModifier.fillMaxWidth()) {
+    Text(
+      section.title,
+      modifier = GlanceModifier.fillMaxWidth().padding(start = dims.pad - 1.dp, end = dims.pad, top = 6.dp, bottom = 6.dp),
+      style = style(colors.text, dims.section, bold = true),
+      maxLines = 1,
+    )
+    Divider(colors)
   }
 }
 
+/** Todoist's two-line row: ring and name; then date, details and labels, with the list at the right. */
 @Composable
 private fun TaskRowView(
   row: TaskRow,
-  dueLabel: String?,
+  dateLabel: String?,
   inFlight: Boolean,
-  divider: Boolean,
   config: WidgetConfig,
   colors: WidgetColors,
   dims: Dims,
@@ -592,7 +592,7 @@ private fun TaskRowView(
   val task = row.task
   Column(modifier = GlanceModifier.fillMaxWidth()) {
     Row(
-      modifier = GlanceModifier.fillMaxWidth().padding(vertical = dims.rowPad)
+      modifier = GlanceModifier.fillMaxWidth().padding(start = dims.pad + 2.dp, end = dims.pad, top = dims.rowPad, bottom = dims.rowPad)
         .clickIf(env) {
           actionStartActivity(
             when (config.tapAction) {
@@ -603,156 +603,122 @@ private fun TaskRowView(
         },
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      if (config.showCheckCircle) Box(
-        modifier = GlanceModifier.padding(end = 10.dp).clickIf(env) {
-          actionRunCallback<CompleteTaskAction>(
-            actionParametersOf(
-              WidgetParams.TASK_ID to task.id,
-              *listOfNotNull(task.listId?.let { WidgetParams.LIST_ID to it }).toTypedArray(),
-            ),
-          )
-        },
-      ) {
-        Image(
-          provider = ImageProvider(if (inFlight) R.drawable.ic_w_check_circle else R.drawable.ic_w_circle),
-          contentDescription = context.getString(if (inFlight) R.string.w_cd_completing else R.string.w_cd_complete),
-          modifier = GlanceModifier.size(dims.circle),
-          colorFilter = ColorFilter.tint(colors.accent),
-        )
-      }
+      Ring(task, inFlight, config, colors, dims, env)
       Column(modifier = GlanceModifier.defaultWeight()) {
-        val listName = task.listName.takeIf { dims.showListName && it.isNotBlank() }
-        val requester = task.requester?.takeIf { dims.showRequester && it.isNotBlank() }
-        val due = row.due?.takeIf { config.showDueChip && dueLabel != null }
-        val prio = task.priority.takeIf { config.showPriority && it != Priority.NONE }
-        val tagLabels = task.tags.takeIf { config.showTags && !dims.bp.narrow }.orEmpty().map { WidgetMath.tagLabel(it) }
-        val icon = dims.meta * 0.95f
-        // Line 1: name, due right. Line 2: list name, requester, tags left; priority right (under the due date).
-        val layout = WidgetMath.rowLayout(
-          textWidthDp = dims.textWidth,
-          listName = listName,
-          requester = requester,
-          priorityWidthDp = prio?.let { icon + if (dims.bp.narrow) 0f else 3f + dims.measure.widthDp(it.label, dims.meta, true) },
-          tagLabels = tagLabels,
-          chipSp = dims.chip,
-          metaSp = dims.meta,
-          requesterChromeDp = icon + 3f,
-          measure = dims.measure,
+        Text(
+          task.name,
+          style = style(if (inFlight) colors.muted else colors.text, dims.task, strike = inFlight),
+          maxLines = 1,
         )
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-          Text(
-            task.name,
-            modifier = GlanceModifier.defaultWeight(),
-            style = style(if (inFlight) colors.muted else colors.text, dims.task, strike = inFlight),
-            maxLines = 2,
-          )
-          if (due != null) {
-            Spacer(GlanceModifier.width(WidgetMath.PART_GAP_DP.dp))
-            DuePart(due, dueLabel.orEmpty(), colors, dims, modifier = GlanceModifier.padding(top = ((dims.task - dims.meta) / 2f).dp))
-          }
-        }
         if (dims.showSnippet && task.snippet.isNotEmpty()) {
           Text(task.snippet, style = style(colors.muted, dims.meta), maxLines = 1)
         }
-        val tagsMeta = layout.tags == WidgetMath.Slot.META_LINE
-        if (listName != null || requester != null || prio != null || tagsMeta) {
-          Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            // Weighted, so a width misestimate clips the left parts instead of pushing priority off the row.
-            Row(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-              if (layout.listName != null) {
-                Text(layout.listName, style = style(colors.muted, dims.meta), maxLines = 1)
-              }
-              if (layout.requester != null) {
-                if (layout.listName != null) Spacer(GlanceModifier.width(WidgetMath.PART_GAP_DP.dp))
-                RequesterPart(layout.requester, task.requesterColorHex, colors, dims)
-              }
-              if (tagsMeta) {
-                if (listName != null || requester != null) Spacer(GlanceModifier.width(WidgetMath.PART_GAP_DP.dp))
-                TagChips(task, tagLabels, layout.tagChips, colors, dims)
-              }
-            }
-            if (prio != null) { Spacer(GlanceModifier.width(WidgetMath.PART_GAP_DP.dp)); PriorityPart(prio, colors, dims) }
+        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          // Weighted, so a long line cuts its last label short instead of pushing the list off the row.
+          Row(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+            Details(row, dateLabel, config, colors, dims)
+          }
+          if (dims.showListName && task.listName.isNotBlank()) {
+            Text(
+              WidgetMath.fitText(task.listName, listNameRoom(row, dateLabel, config, dims), dims.meta, dims.measure),
+              modifier = GlanceModifier.padding(start = 8.dp),
+              style = style(colors.muted, dims.meta),
+              maxLines = 1,
+            )
+            Spacer(GlanceModifier.width(3.dp))
+            Icon(R.drawable.ic_w_hash, colors.ink(Palettes.listColor(task.listId)), dims.icon)
           }
         }
-        if (layout.tags == WidgetMath.Slot.BELOW && layout.tagChips > 0) {
-          Box(GlanceModifier.padding(top = 2.dp)) { TagChips(task, tagLabels, layout.tagChips, colors, dims) }
-        }
-      }
-      if (dims.showStar) {
-        Spacer(GlanceModifier.width(6.dp))
-        if (task.priority.starred) {
-          Icon(R.drawable.ic_w_star, colors.accent, (16f * dims.scale).dp)
-        } else {
-          Icon(R.drawable.ic_w_star_outline, colors.starOff, (16f * dims.scale).dp)
-        }
       }
     }
-    if (divider) Box(GlanceModifier.fillMaxWidth().height(1.dp).background(colors.rowDivider)) {}
+    Divider(colors)
   }
 }
 
-/** Calendar icon + due label in its urgency color. */
+/** The ring in the task's priority color. A plain part of the row unless the settings let it complete the task. */
 @Composable
-private fun DuePart(due: DueInfo, label: String, colors: WidgetColors, dims: Dims, modifier: GlanceModifier = GlanceModifier) {
-  val color = when (due.cls) {
-    DueClass.OVERDUE -> colors.overdue
-    DueClass.TODAY -> colors.today
-    DueClass.SOON -> colors.soon
-    DueClass.LATER -> colors.muted
+private fun Ring(task: TaskItem, inFlight: Boolean, config: WidgetConfig, colors: WidgetColors, dims: Dims, env: WidgetEnv) {
+  val context = LocalContext.current
+  val priority = colors.ring(task.priority).takeIf { config.showPriority }
+  val complete = GlanceModifier.clickIf(env) {
+    actionRunCallback<CompleteTaskAction>(
+      actionParametersOf(
+        WidgetParams.TASK_ID to task.id,
+        *listOfNotNull(task.listId?.let { WidgetParams.LIST_ID to it }).toTypedArray(),
+      ),
+    )
   }
-  Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-    Icon(R.drawable.ic_w_calendar, color, (dims.meta * 0.95f).dp)
-    Spacer(GlanceModifier.width(3.dp))
-    Text(label, style = style(color, dims.meta, bold = true), maxLines = 1)
+  Box(modifier = GlanceModifier.padding(end = dims.ringGap).then(if (config.showCheckCircle) complete else GlanceModifier)) {
+    Image(
+      provider = ImageProvider(
+        when {
+          inFlight -> R.drawable.ic_w_check_circle
+          priority != null -> R.drawable.ic_w_ring_priority
+          else -> R.drawable.ic_w_ring
+        },
+      ),
+      contentDescription = when {
+        config.showCheckCircle -> context.getString(if (inFlight) R.string.w_cd_completing else R.string.w_cd_complete)
+        priority != null -> task.priority.label
+        else -> null
+      },
+      modifier = GlanceModifier.size(dims.ring),
+      colorFilter = ColorFilter.tint(priority ?: colors.muted),
+    )
   }
 }
 
-/** Dot in the requester's drop-down color (as on the details sheet), then the name in muted text. */
-@Composable
-private fun RequesterPart(name: String, colorHex: String?, colors: WidgetColors, dims: Dims) {
-  val dot = colorHex?.let { ColorProvider(Color(TaskLogic.parseColor(it))) } ?: colors.muted
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    Icon(R.drawable.ic_w_dot, dot, (dims.meta * 0.95f).dp)
-    Spacer(GlanceModifier.width(3.dp))
-    Text(name, style = style(colors.muted, dims.meta), maxLines = 1)
-  }
+/** What [Details] leaves free for the list name, and at least a third of the line. */
+private fun listNameRoom(row: TaskRow, dateLabel: String?, config: WidgetConfig, dims: Dims): Float {
+  fun text(t: String) = dims.measure.widthDp(t, dims.meta, false)
+  val icon = dims.icon.value
+  val details = (if (config.showDueChip && dateLabel != null) icon + 3f + text(dateLabel) + 6f else 0f) +
+    (if (!dims.showSnippet && row.task.snippet.isNotEmpty()) icon + 6f else 0f) +
+    labels(row.task, config, dims).sumOf { text(it.first) + 7.0 }.toFloat()
+  val line = dims.textWidth - icon - 11f
+  return maxOf(line - details, line * 0.36f)
 }
 
-/** Flag in the priority color, plus its name unless the widget is narrow. */
+/** Status, tags and requester, each with its ClickUp color (null for plain muted text). */
+private fun labels(task: TaskItem, config: WidgetConfig, dims: Dims): List<Pair<String, Long?>> = buildList {
+  if (config.showStatus && task.status.isNotBlank()) add(task.status to TaskLogic.parseColor(task.statusColorHex))
+  if (config.showTags) task.tags.take(MAX_TAGS).forEach { add(it to TaskLogic.parseColor(task.tagColors[it])) }
+  if (dims.showRequester && !task.requester.isNullOrBlank()) add(task.requester to null)
+}
+
+/** Left side of a row's second line. At most 8 parts: RemoteViews rows take no more than 10. */
 @Composable
-private fun PriorityPart(priority: Priority, colors: WidgetColors, dims: Dims) {
-  val color = colors.priority(priority)
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    Icon(R.drawable.ic_w_flag, color, (dims.meta * 0.95f).dp)
-    if (!dims.bp.narrow) {
+private fun Details(row: TaskRow, dateLabel: String?, config: WidgetConfig, colors: WidgetColors, dims: Dims) {
+  val task = row.task
+  val due = row.due
+  if (config.showDueChip && due != null && dateLabel != null) {
+    val color = when (due.cls) {
+      DueClass.OVERDUE -> colors.overdue
+      DueClass.TODAY -> colors.today
+      DueClass.TOMORROW -> colors.tomorrow
+      DueClass.SOON -> colors.soon
+      DueClass.LATER -> colors.muted
+    }
+    Row(modifier = GlanceModifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+      Icon(R.drawable.ic_w_date, color, dims.icon)
       Spacer(GlanceModifier.width(3.dp))
-      Text(priority.label, style = style(color, dims.meta, bold = true), maxLines = 1)
+      Text(dateLabel, style = style(color, dims.meta), maxLines = 1)
     }
+  }
+  if (!dims.showSnippet && task.snippet.isNotEmpty()) {
+    Box(GlanceModifier.padding(end = 6.dp)) { Icon(R.drawable.ic_w_description, colors.muted, dims.icon) }
+  }
+  labels(task, config, dims).forEach { (text, color) ->
+    Text(
+      text,
+      modifier = GlanceModifier.padding(end = 7.dp),
+      style = style(color?.let(colors.ink) ?: colors.muted, dims.meta),
+      maxLines = 1,
+    )
   }
 }
 
-/** The first [shown] tag chips (solid tag color) then "+N" for the rest. */
-@Composable
-private fun TagChips(task: TaskItem, labels: List<String>, shown: Int, colors: WidgetColors, dims: Dims) {
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    for (i in 0 until shown) {
-      // Solid tag color (as ClickUp shows tags) with black/white text by luminance: a translucent tint
-      // renders washed-out in RemoteViews, leaving light text on a pale chip.
-      val fill = TaskLogic.parseColor(task.tagColors[task.tags[i]], fallback = 0xFF6B7280)
-      val ink = ColorProvider(Color(if (Palettes.isDark(fill)) 0xFFFFFFFF else 0xFF111111))
-      Box(modifier = GlanceModifier.padding(end = if (i < shown - 1 || shown < labels.size) 4.dp else 0.dp)) {
-        Box(
-          modifier = GlanceModifier
-            .background(ImageProvider(R.drawable.widget_pill), colorFilter = ColorFilter.tint(ColorProvider(Color(fill))))
-            .padding(horizontal = 6.dp, vertical = 1.dp),
-        ) {
-          Text(labels[i], style = style(ink, dims.chip, bold = true), maxLines = 1)
-        }
-      }
-    }
-    if (shown < labels.size) Text("+${labels.size - shown}", style = style(colors.muted, dims.chip, bold = true), maxLines = 1)
-  }
-}
+private const val MAX_TAGS = 4
 
 private fun toastText(state: WidgetState, now: Long, context: Context): String? {
   val pending = state.ui.pendingCompletions

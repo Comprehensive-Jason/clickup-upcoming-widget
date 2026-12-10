@@ -121,6 +121,15 @@ class ClickUpApiTest {
   }
 
   @Test
+  fun timeEstimate_isReadInMilliseconds() = runTest {
+    route("GET /team/9001/task", """{"tasks":[
+        {"id":"a","name":"A","time_estimate":1800000},
+        {"id":"b","name":"B","time_estimate":null},
+        {"id":"c","name":"C","time_estimate":0}]}""")
+    assertEquals(listOf(1_800_000L, null, null), api().fetchTasks(WidgetConfig()).tasks.map { it.estimateMs })
+  }
+
+  @Test
   fun description_keepsAShortSingleLineSnippet() = runTest {
     val long = "word ".repeat(100)
     route(

@@ -132,7 +132,7 @@ internal fun StyleSection(vm: ConfigViewModel) {
     SwitchRow(stringResource(R.string.ui_show_check_circle), config.showCheckCircle, { v -> vm.update { it.copy(showCheckCircle = v) } })
     SwitchRow(stringResource(R.string.ui_show_requester), config.showRequester, { v -> vm.update { it.copy(showRequester = v) } })
     SwitchRow(stringResource(R.string.ui_show_due_chip), config.showDueChip, { v -> vm.update { it.copy(showDueChip = v) } })
-    SwitchRow(stringResource(R.string.ui_show_priority_star), config.showPriorityStar, { v -> vm.update { it.copy(showPriorityStar = v) } })
+    SwitchRow(stringResource(R.string.ui_show_status), config.showStatus, { v -> vm.update { it.copy(showStatus = v) } })
     SwitchRow(stringResource(R.string.ui_show_priority), config.showPriority, { v -> vm.update { it.copy(showPriority = v) } })
     SwitchRow(stringResource(R.string.ui_show_tags), config.showTags, { v -> vm.update { it.copy(showTags = v) } })
 

@@ -12,7 +12,6 @@ import androidx.glance.currentState
 import net.jwowk.clickupwidget.Graph
 import net.jwowk.clickupwidget.data.DemoTaskRepository
 import net.jwowk.clickupwidget.data.model.LoadState
-import net.jwowk.clickupwidget.data.model.ThemeMode
 import net.jwowk.clickupwidget.data.model.WidgetConfig
 import net.jwowk.clickupwidget.data.model.WidgetSnapshot
 
@@ -41,9 +40,9 @@ class TasksWidget : GlanceAppWidget() {
   }
 
   internal companion object {
-    /** Sample content (SYSTEM theme) for the generated picker preview. */
+    /** Sample content for the generated picker preview. */
     fun sampleState(nowMs: Long) = WidgetState(
-      config = WidgetConfig(theme = ThemeMode.SYSTEM),
+      config = WidgetConfig(),
       snapshot = WidgetSnapshot(
         loadState = LoadState.READY,
         tasks = DemoTaskRepository.sampleTasks(nowMs),

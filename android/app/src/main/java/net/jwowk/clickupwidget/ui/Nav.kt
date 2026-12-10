@@ -36,8 +36,15 @@ object Nav {
    * [task] in the ClickUp app when it's installed and takes the link, otherwise wherever the link opens.
    * Naming the app skips Android's browser-or-app choice, which can go to a ClickUp PWA instead.
    */
-  fun clickUpIntent(context: Context, task: TaskItem): Intent {
-    val view = Intent(Intent.ACTION_VIEW, Uri.parse(task.url ?: "https://app.clickup.com/t/${task.id}"))
+  fun clickUpIntent(context: Context, task: TaskItem): Intent =
+    clickUpIntent(context, task.url ?: "https://app.clickup.com/t/${task.id}")
+
+  /** The ClickUp app's own start screen, or the web app. */
+  fun clickUpHomeIntent(context: Context): Intent =
+    context.packageManager.getLaunchIntentForPackage(CLICKUP_APP) ?: clickUpIntent(context, "https://app.clickup.com")
+
+  private fun clickUpIntent(context: Context, url: String): Intent {
+    val view = Intent(Intent.ACTION_VIEW, Uri.parse(url))
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val inApp = Intent(view).setPackage(CLICKUP_APP)
     return if (context.packageManager.resolveActivity(inApp, 0) != null) inApp else view

@@ -4,9 +4,9 @@ A personal fork of [joshuawowk/icue-widget-clickup](https://github.com/joshuawow
 
 - **Upcoming layout** (the new default for "Show"): Overdue, then Today, then each following day. Undated and finished tasks stay out. Logic and headings: `data/Upcoming.kt`.
 - **Tapping a task opens ClickUp**; the original details sheet is a widget setting.
-- **Rows show** the start of the description (minus any "Claude: created 2026-11-29." stamp) and, under Overdue, the due date. Subtasks are included.
-- **Read-only by default:** the check circle that completes a task is a widget setting, off.
-- Dates are ISO, and the subtitle says when the widget last updated.
+- **Looks like Todoist's Upcoming widget:** a two-line row with a priority-colored ring, then the date, a description icon, status, and tags, with the list at the right. Colors are in `style/Palettes.kt` (`TodoistDark`, `TodoistLight`); sizes are in `Dims` in `widget/WidgetContent.kt`. Subtasks are included.
+- **Read-only by default:** tapping the ring to complete a task is a widget setting, off.
+- Dates follow Todoist's format ("Nov 28"). When a refresh fails, the header says "offline" and when it last updated.
 
 Build with `./gradlew testDebugUnitTest assembleRelease` (JDK 21). `release.jks` and `keystore.properties` sign releases; both are ignored by git. Without that same key, a new build can't update the installed app, only replace it after an uninstall.
 

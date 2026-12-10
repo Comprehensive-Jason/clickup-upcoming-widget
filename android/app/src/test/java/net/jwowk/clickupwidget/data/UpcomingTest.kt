@@ -35,7 +35,7 @@ class UpcomingTest {
       task("tomorrow", at(2026, 12, 11)), task("lastweek", at(2026, 12, 3)),
     )
     assertEquals(
-      listOf("Overdue", "Today · Thursday 12-10", "Tomorrow · Friday 12-11", "Saturday 12-12"),
+      listOf("Overdue", "Thursday, Dec 10 • Today", "Friday, Dec 11 • Tomorrow", "Saturday, Dec 12"),
       got.map { it.title },
     )
     assertEquals(
@@ -46,7 +46,7 @@ class UpcomingTest {
 
   @Test fun todayIsShownEvenWhenNothingIsDue() {
     val got = sections(task("june", at(2026, 6, 28)), task("sat", at(2026, 12, 12)))
-    assertEquals(listOf("Overdue", "Today · Thursday 12-10", "Saturday 12-12"), got.map { it.title })
+    assertEquals(listOf("Overdue", "Thursday, Dec 10 • Today", "Saturday, Dec 12"), got.map { it.title })
     assertTrue(got[1].rows.isEmpty())
   }
 
@@ -60,7 +60,7 @@ class UpcomingTest {
   }
 
   @Test fun anotherYearIsSpelledOut() {
-    assertEquals("Monday 2027-01-04", sections(task("a", at(2027, 1, 4))).last().title)
+    assertEquals("Monday, Jan 4, 2027", sections(task("a", at(2027, 1, 4))).last().title)
   }
 
   @Test fun undatedAndFinishedTasksStayOut() {
@@ -72,8 +72,32 @@ class UpcomingTest {
     assertEquals(1, v.total)
   }
 
-  @Test fun rowDatesAreIsoWithTheYearOnlyWhenItDiffers() {
-    assertEquals("06-28", Upcoming.shortDate(at(2026, 6, 28, 1), now, pacific))
-    assertEquals("2025-12-30", Upcoming.shortDate(at(2025, 12, 30), now, pacific))
+  private fun label(dueMs: Long, underDay: Boolean, estimateMs: Long? = null) =
+    Upcoming.dateLabel(task("a", dueMs).copy(estimateMs = estimateMs), now, underDay, pacific, Locale.US)
+
+  @Test fun anOverdueRowGivesItsDate() {
+    assertEquals("Nov 28", label(at(2026, 11, 28), underDay = false))
+    assertEquals("Yesterday", label(at(2026, 12, 9), underDay = false))
+    assertEquals("Dec 30, 2025", label(at(2025, 12, 30), underDay = false))
+  }
+
+  @Test fun theTimeEstimateFollowsTheDate() {
+    assertEquals("Nov 28 · 30m", label(at(2026, 11, 28), underDay = false, estimateMs = 30 * 60_000L))
+    assertEquals("Dec 1 · 1h 20m", label(at(2026, 12, 1), underDay = false, estimateMs = 80 * 60_000L))
+    assertEquals("Dec 1 · 2h", label(at(2026, 12, 1), underDay = false, estimateMs = 120 * 60_000L))
+  }
+
+  @Test fun underADayHeadingOnlyTheTimeAndEstimateAreLeftToSay() {
+    assertEquals(null, label(at(2026, 12, 12), underDay = true))
+    assertEquals("15m", label(at(2026, 12, 12), underDay = true, estimateMs = 15 * 60_000L))
+    assertEquals("14:00", label(at(2026, 12, 12, 14), underDay = true))
+    assertEquals("14:00 · 1h", label(at(2026, 12, 12, 14), underDay = true, estimateMs = 3_600_000L))
+  }
+
+  /** ClickUp stores a date with no time as 04:00 where it was set: here, on the East Coast, or in UTC. */
+  @Test fun aDateWithNoTimeShowsNoTime() {
+    assertEquals(null, label(at(2026, 12, 12, 4), underDay = true))
+    assertEquals(null, label(at(2026, 12, 12, 1), underDay = true))
+    assertEquals(null, label(at(2026, 12, 12, 20), underDay = true))
   }
 }

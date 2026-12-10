@@ -28,7 +28,7 @@ internal data class DueColors(val overdue: Color, val today: Color, val soon: Co
   fun forClass(cls: DueClass, muted: Color): Color = when (cls) {
     DueClass.OVERDUE -> overdue
     DueClass.TODAY -> today
-    DueClass.SOON -> soon
+    DueClass.TOMORROW, DueClass.SOON -> soon
     DueClass.LATER -> muted
   }
 }

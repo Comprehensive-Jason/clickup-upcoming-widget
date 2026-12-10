@@ -183,7 +183,7 @@ class ConfigViewModel(app: Application, val appWidgetId: Int) : AndroidViewModel
       theme = d.theme, textColor = d.textColor, accentColor = d.accentColor, backgroundColor = d.backgroundColor,
       backgroundOpacity = d.backgroundOpacity, textScale = d.textScale, density = d.density,
       showSubtitle = d.showSubtitle, showCount = d.showCount, showListName = d.showListName,
-      showDueChip = d.showDueChip, showPriorityStar = d.showPriorityStar,
+      showDueChip = d.showDueChip, showStatus = d.showStatus,
       showPriority = d.showPriority, showTags = d.showTags, showRequester = d.showRequester,
       showSnippet = d.showSnippet, showCheckCircle = d.showCheckCircle,
       backgroundImagePath = null, backgroundBlur = 0,

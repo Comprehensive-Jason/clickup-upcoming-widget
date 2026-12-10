@@ -13,8 +13,8 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-/** Due-date bucket; drives the chip color (overdue red, today pink, soon amber, later muted). */
-enum class DueClass { OVERDUE, TODAY, SOON, LATER }
+/** Due-date bucket; drives the date color. SOON is within a week. */
+enum class DueClass { OVERDUE, TODAY, TOMORROW, SOON, LATER }
 
 /**
  * iCUE `dueInfo`: [label] is "Overdue" / "Today" / "Tomorrow" / localized "MMM d".
@@ -70,7 +70,7 @@ object TaskLogic {
 
   /**
    * iCUE dueInfo. Day boundaries are computed in [zone] (calendar days, not 24h spans).
-   * diff<0 → OVERDUE "Overdue" sort = -1 + diff/10000; 0 → TODAY "Today" 0; 1 → SOON "Tomorrow" 1;
+   * diff<0 → OVERDUE "Overdue" sort = -1 + diff/10000; 0 → TODAY "Today" 0; 1 → TOMORROW "Tomorrow" 1;
    * else SOON if diff ≤ 7 else LATER, label = date formatted "MMM d" in [locale], sort = diff.
    */
   fun dueInfo(
@@ -86,7 +86,7 @@ object TaskLogic {
     return when {
       diff < 0 -> DueInfo(DueClass.OVERDUE, "Overdue", -1.0 + diff / 10000.0)
       diff == 0L -> DueInfo(DueClass.TODAY, "Today", 0.0)
-      diff == 1L -> DueInfo(DueClass.SOON, "Tomorrow", 1.0)
+      diff == 1L -> DueInfo(DueClass.TOMORROW, "Tomorrow", 1.0)
       else -> DueInfo(
         if (diff <= 7) DueClass.SOON else DueClass.LATER,
         dueDay.format(DateTimeFormatter.ofPattern("MMM d", locale)),

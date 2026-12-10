@@ -24,17 +24,19 @@ internal class WidgetColors(
   val accent: ColorProvider,
   val divider: ColorProvider,
   val rowDivider: ColorProvider,
-  val starOff: ColorProvider,
   val overdue: ColorProvider,
   val today: ColorProvider,
+  val tomorrow: ColorProvider,
   val soon: ColorProvider,
   val ok: ColorProvider,
   val error: ColorProvider,
   val toastBackground: ColorProvider,
   val toastText: ColorProvider,
   val toastAction: ColorProvider,
-  /** Priority flag/label color, legible on this background (see [Palettes.priorityInk]). */
-  val priority: (Priority) -> ColorProvider,
+  /** Ring color, or null for the thin gray ring. */
+  val ring: (Priority) -> ColorProvider?,
+  /** A color from ClickUp (status, tag), adjusted to read as text on this background. */
+  val ink: (Long) -> ColorProvider,
 )
 
 private val BG_RES = intArrayOf(
@@ -71,16 +73,17 @@ internal fun widgetColors(config: WidgetConfig): WidgetColors {
       // Not c.outline: at full strength the lines compete with the tasks.
       divider = pair { Palettes.withAlpha(it.text, 0.22f) },
       rowDivider = pair { Palettes.withAlpha(it.text, 0.14f) },
-      starOff = c.outline,
       overdue = pair { it.overdue },
       today = pair { it.today },
+      tomorrow = pair { it.tomorrow },
       soon = pair { it.soon },
       ok = pair { it.ok },
       error = pair { it.error },
       toastBackground = c.inverseSurface,
       toastText = c.inverseOnSurface,
       toastAction = c.inversePrimary,
-      priority = { p -> DayNight(day = argb(Palettes.priorityInk(p, onDark = false)), night = argb(Palettes.priorityInk(p, onDark = true))) },
+      ring = { p -> Palettes.priorityRing(p, onDark = true)?.let { night -> DayNight(day = argb(Palettes.priorityRing(p, onDark = false)!!), night = argb(night)) } },
+      ink = { v -> pair { Palettes.legible(v, it.background) } },
     )
   }
   val day = Palettes.forConfig(config, nightMode = false)!!
@@ -88,22 +91,23 @@ internal fun widgetColors(config: WidgetConfig): WidgetColors {
   fun pick(f: (RawPalette) -> Long): ColorProvider = DayNight(day = argb(f(day)), night = argb(f(night)))
   return WidgetColors(
     background = pick { Palettes.withAlpha(it.background, opacity) },
-    headerBackground = pick { Palettes.withAlpha(it.background, 1f) },
+    headerBackground = pick { Palettes.withAlpha(it.header, 1f) },
     text = pick { it.text },
-    muted = pick { Palettes.withAlpha(it.text, 0.58f) },
+    muted = pick { it.muted },
     faded = pick { Palettes.withAlpha(it.text, 0.40f) },
     accent = pick { it.accent },
-    divider = pick { Palettes.withAlpha(it.text, 0.30f) },
-    rowDivider = pick { Palettes.withAlpha(it.text, 0.22f) },
-    starOff = pick { Palettes.withAlpha(it.accent, 0.35f) },
+    divider = pick { it.divider },
+    rowDivider = pick { it.divider },
     overdue = pick { it.overdue },
     today = pick { it.today },
+    tomorrow = pick { it.tomorrow },
     soon = pick { it.soon },
     ok = pick { it.ok },
     error = pick { it.error },
     toastBackground = pick { mix(it.background, it.text, 0.14f) },
     toastText = pick { it.text },
     toastAction = pick { it.accent },
-    priority = { p -> pick { Palettes.priorityInk(p, onDark = it.isDark) } },
+    ring = { p -> Palettes.priorityRing(p, onDark = true)?.let { pick { pal -> Palettes.priorityRing(p, pal.isDark)!! } } },
+    ink = { v -> pick { Palettes.legible(v, it.background) } },
   )
 }

@@ -1,5 +1,6 @@
 package net.jwowk.clickupwidget.data.model
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** iCUE "Show" setting. */
@@ -29,6 +30,7 @@ enum class PriorityDefault(val label: String) {
 
 /**
  * Widget color theme.
+ *  - TODOIST: the colors of Todoist's widget, with ClickUp purple for its red; follows system dark mode.
  *  - SYSTEM: Material You dynamic colors (Android 12+; wallpaper-derived, follows light/dark).
  *    On Android 8–11 falls back to the baseline Material 3 palette, still following light/dark.
  *  - CLICKUP_DARK / CLICKUP_LIGHT: the iCUE widget look (#15161c / lavender accent) and a light twin.
@@ -37,6 +39,7 @@ enum class PriorityDefault(val label: String) {
  */
 @Serializable
 enum class ThemeMode(val label: String) {
+  TODOIST("Todoist style (follows dark mode)"),
   SYSTEM("System (Material You)"),
   CLICKUP_DARK("ClickUp dark"),
   CLICKUP_LIGHT("ClickUp light"),
@@ -47,9 +50,9 @@ enum class ThemeMode(val label: String) {
 /** Row spacing. */
 @Serializable
 enum class Density(val label: String, val rowPaddingDp: Int) {
-  COMPACT("Compact", 4),
-  COMFORTABLE("Comfortable", 8),
-  SPACIOUS("Spacious", 12),
+  COMPACT("Compact", 5),
+  COMFORTABLE("Comfortable", 10),
+  SPACIOUS("Spacious", 14),
 }
 
 /**
@@ -75,7 +78,8 @@ data class WidgetConfig(
   val tapAction: TapAction = TapAction.CLICKUP,
 
   // ---- Style ----
-  val theme: ThemeMode = ThemeMode.SYSTEM,
+  // The "look2" keys skip what 0.1.0 saved under the old names, so widgets placed then get the new look.
+  @SerialName("look2_theme") val theme: ThemeMode = ThemeMode.TODOIST,
   /** ARGB, used when [theme] == CUSTOM. */
   val textColor: Long = 0xFFFFFFFF,
   val accentColor: Long = 0xFF9F8FFF,
@@ -85,18 +89,20 @@ data class WidgetConfig(
   /** Text size scale in percent, 80..140. */
   val textScale: Int = 100,
   val density: Density = Density.COMFORTABLE,
-  val showSubtitle: Boolean = true,
+  /** Workspace and last update under the title. Off, it still appears when the widget is offline. */
+  @SerialName("look2_showSubtitle") val showSubtitle: Boolean = false,
   val showCount: Boolean = false,
   val showListName: Boolean = true,
   val showDueChip: Boolean = true,
-  val showPriorityStar: Boolean = false,
-  /** Circle that completes the task in ClickUp. Off: tasks are shared, so a stray tap would close one for everyone. */
+  /** The ring completes the task in ClickUp. Off: tasks are shared, so a stray tap would close one for everyone. */
   val showCheckCircle: Boolean = false,
-  /** One line of the task's description under its name. */
-  val showSnippet: Boolean = true,
-  /** Priority flag + name in each row's meta line. */
+  /** One line of the task's description under its name; off, an icon says there is one. */
+  @SerialName("look2_showSnippet") val showSnippet: Boolean = false,
+  /** Status name, in its own color. */
+  val showStatus: Boolean = true,
+  /** Priority as the color of each row's ring. */
   val showPriority: Boolean = true,
-  /** Tag chips in each row's meta line. */
+  /** Tag names, in their own colors. */
   val showTags: Boolean = true,
   /** "Requester" custom field (color dot + name) in each row's meta line. */
   val showRequester: Boolean = false,
