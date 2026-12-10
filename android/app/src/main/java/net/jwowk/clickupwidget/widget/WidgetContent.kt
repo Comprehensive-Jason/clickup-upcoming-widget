@@ -104,6 +104,7 @@ private class Dims(config: WidgetConfig, widthDp: Float, heightDp: Float, fontSc
   val title = 18f * scale
   val count = 30f * scale
   val task = 15f * scale
+  val section = 14f * scale
   val meta = 12f * scale
   val chip = 11f * scale
   val circle = (20f * scale).dp
@@ -557,12 +558,12 @@ private fun SectionHeading(section: UpcomingSection, colors: WidgetColors, dims:
     DueClass.TODAY -> colors.accent
     else -> colors.text
   }
-  Column(modifier = GlanceModifier.fillMaxWidth().padding(top = 12.dp)) {
-    Row(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text(section.title, style = style(color, dims.meta, bold = true), maxLines = 1)
+  Column(modifier = GlanceModifier.fillMaxWidth().padding(top = 14.dp)) {
+    Row(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+      Text(section.title, style = style(color, dims.section, bold = true), maxLines = 1)
       if (section.due == DueClass.OVERDUE) {
         Spacer(GlanceModifier.width(6.dp))
-        Text(section.rows.size.toString(), style = style(colors.muted, dims.meta), maxLines = 1)
+        Text(section.rows.size.toString(), style = style(colors.muted, dims.section), maxLines = 1)
       }
     }
     Box(GlanceModifier.fillMaxWidth().height(1.dp).background(colors.rowDivider)) {}

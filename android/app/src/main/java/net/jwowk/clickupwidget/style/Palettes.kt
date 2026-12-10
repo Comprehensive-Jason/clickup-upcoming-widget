@@ -70,7 +70,10 @@ object Palettes {
    * Priority label/flag color: ClickUp's own colors on dark backgrounds; on light backgrounds darker shades,
    * because ClickUp's yellow (high) and light cyan (normal) are unreadable on white.
    */
-  fun priorityInk(priority: Priority, onDark: Boolean): Long = if (onDark) priority.chipColor else when (priority) {
+  fun priorityInk(priority: Priority, onDark: Boolean): Long = if (onDark) {
+    // ClickUp's pure red is hard to read on a dark background.
+    if (priority == Priority.URGENT) 0xFFFF6B6B else priority.chipColor
+  } else when (priority) {
     Priority.URGENT -> 0xFFDC2626
     Priority.HIGH -> 0xFFB45309
     Priority.NORMAL -> 0xFF0369A1

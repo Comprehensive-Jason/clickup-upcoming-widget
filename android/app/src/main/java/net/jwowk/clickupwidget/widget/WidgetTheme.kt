@@ -68,8 +68,9 @@ internal fun widgetColors(config: WidgetConfig): WidgetColors {
       muted = c.onSurfaceVariant,
       faded = c.onSurfaceVariant,
       accent = c.primary,
-      divider = c.outline,
-      rowDivider = c.outline,
+      // Not c.outline: at full strength the lines compete with the tasks.
+      divider = pair { Palettes.withAlpha(it.text, 0.22f) },
+      rowDivider = pair { Palettes.withAlpha(it.text, 0.14f) },
       starOff = c.outline,
       overdue = pair { it.overdue },
       today = pair { it.today },
