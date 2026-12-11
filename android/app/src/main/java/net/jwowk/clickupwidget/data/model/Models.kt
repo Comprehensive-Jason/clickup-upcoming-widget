@@ -46,6 +46,8 @@ data class TaskItem(
   /** List the task lives in. Subtasks come back with list=null — callers inherit the parent's. */
   val listId: String? = null,
   val listName: String = "",
+  /** The list's ClickUp color, e.g. "#e50000"; null if it has none (or it couldn't be loaded). */
+  val listColorHex: String? = null,
   /** Due date, epoch millis, or null. */
   val dueMs: Long? = null,
   val priority: Priority = Priority.NONE,

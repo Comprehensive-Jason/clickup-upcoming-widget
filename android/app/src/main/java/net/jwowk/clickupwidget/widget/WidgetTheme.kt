@@ -39,6 +39,8 @@ internal class WidgetColors(
   val plainBadge: ColorProvider,
   /** A color from ClickUp (status, tag), adjusted to read as text on this background. */
   val ink: (Long) -> ColorProvider,
+  /** Like [ink], but closer to the original: icons need less contrast than text. */
+  val iconInk: (Long) -> ColorProvider,
 )
 
 private val BG_RES = intArrayOf(
@@ -54,6 +56,9 @@ private fun mix(a: Long, b: Long, t: Float): Long {
   fun m(s: Int) = (ch(a, s) + (ch(b, s) - ch(a, s)) * t + 0.5f).toLong().coerceIn(0, 255) shl s
   return 0xFF000000 or m(16) or m(8) or m(0)
 }
+
+/** WCAG's contrast for icons. */
+private const val ICON_CONTRAST = 3.0
 
 /** Colors for [config]: Material You via GlanceTheme for SYSTEM, fixed (or day/night) palettes otherwise. */
 @Composable
@@ -87,6 +92,7 @@ internal fun widgetColors(config: WidgetConfig): WidgetColors {
       ring = { p -> Palettes.priorityRing(p, onDark = true)?.let { night -> DayNight(day = argb(Palettes.priorityRing(p, onDark = false)!!), night = argb(night)) } },
       plainBadge = pair { mix(it.background, it.text, 0.16f) },
       ink = { v -> pair { Palettes.legible(v, it.background) } },
+      iconInk = { v -> pair { Palettes.legible(v, it.background, ICON_CONTRAST) } },
     )
   }
   val day = Palettes.forConfig(config, nightMode = false)!!
@@ -113,5 +119,6 @@ internal fun widgetColors(config: WidgetConfig): WidgetColors {
     ring = { p -> Palettes.priorityRing(p, onDark = true)?.let { pick { pal -> Palettes.priorityRing(p, pal.isDark)!! } } },
     plainBadge = pick { mix(it.background, it.text, 0.16f) },
     ink = { v -> pick { Palettes.legible(v, it.background) } },
+    iconInk = { v -> pick { Palettes.legible(v, it.background, ICON_CONTRAST) } },
   )
 }

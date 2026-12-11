@@ -41,6 +41,10 @@ state_lock = threading.Lock()
 fail_mode = "off"
 
 
+# A list's color lives in its "status"; lists without one get null.
+LIST_STATUS = {"L1": {"status": "purple", "color": "#5f55ee", "hide_label": True}}
+
+
 def status_obj(list_id, name):
     for s in STATUSES[list_id]:
         if s[0] == name:
@@ -242,7 +246,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {"lists": [{"id": "L3", "name": "Inbox"}]})
             if len(parts) == 2 and parts[0] == "list" and parts[1] in LISTS:
                 lid = parts[1]
-                return self.send(200, {"id": lid, "name": LISTS[lid], "statuses": [
+                return self.send(200, {"id": lid, "name": LISTS[lid], "status": LIST_STATUS.get(lid), "statuses": [
                     {"status": s[0], "color": s[1], "type": s[2], "orderindex": s[3]} for s in STATUSES[lid]]})
             if len(parts) == 3 and parts[0] == "list" and parts[2] == "task":
                 lid = parts[1]

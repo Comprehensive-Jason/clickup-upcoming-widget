@@ -121,6 +121,26 @@ class ClickUpApiTest {
   }
 
   @Test
+  fun listColors_comeFromEachListOnce() = runTest {
+    route("GET /team/9001/task", """{"tasks":[
+        {"id":"a","name":"A","list":{"id":"1","name":"Red"}},
+        {"id":"b","name":"B","list":{"id":"1","name":"Red"}},
+        {"id":"c","name":"C","list":{"id":"2","name":"Cleared"}},
+        {"id":"d","name":"D","list":{"id":"3","name":"Never set"}},
+        {"id":"e","name":"E","list":{"id":"4","name":"Unreadable"}},
+        {"id":"f","name":"F"}]}""")
+    route("GET /list/1", """{"id":"1","status":{"status":"red","color":"#e50000","hide_label":true},"statuses":[]}""")
+    route("GET /list/2", """{"id":"2","status":{"status":"none","color":"#FFFFFF"},"statuses":[]}""")
+    route("GET /list/3", """{"id":"3","status":null,"statuses":[]}""")
+    route("GET /list/4", """{"err":"nope"}""", code = 500)
+    val api = api()
+    val expected = listOf("#e50000", "#e50000", null, null, null, null)
+    assertEquals(expected, api.fetchTasks(WidgetConfig()).tasks.map { it.listColorHex })
+    assertEquals(expected, api.fetchTasks(WidgetConfig()).tasks.map { it.listColorHex })
+    assertEquals(1, requests("/list/1").size)
+  }
+
+  @Test
   fun timeEstimate_isReadInMilliseconds() = runTest {
     route("GET /team/9001/task", """{"tasks":[
         {"id":"a","name":"A","time_estimate":1800000},

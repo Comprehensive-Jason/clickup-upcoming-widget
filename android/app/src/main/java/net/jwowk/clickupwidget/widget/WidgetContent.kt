@@ -627,7 +627,7 @@ private fun TaskRowView(
               maxLines = 1,
             )
             Spacer(GlanceModifier.width(3.dp))
-            Icon(R.drawable.ic_w_list, colors.ink(Palettes.listColor(task.listId)), dims.icon)
+            Icon(R.drawable.ic_w_list, task.listColorHex?.let { colors.iconInk(TaskLogic.parseColor(it)) } ?: colors.muted, dims.icon)
           }
         }
       }

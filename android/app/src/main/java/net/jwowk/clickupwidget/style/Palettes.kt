@@ -97,27 +97,20 @@ object Palettes {
     Priority.LOW, Priority.NONE -> null
   }
 
-  private val LIST_COLORS = longArrayOf(
-    0xFF5C91FF, 0xFFAF38EB, 0xFF369307, 0xFFE05194, 0xFF158FAD, 0xFFFF9933, 0xFF6ACCBC, 0xFFDC4C3E, 0xFFFAD000, 0xFF884DFF,
-  )
-
-  /** A list's "#" color. ClickUp doesn't send list colors with tasks, so each list gets a fixed one from its id. */
-  fun listColor(listId: String?): Long = LIST_COLORS[(listId.orEmpty().hashCode() and Int.MAX_VALUE) % LIST_COLORS.size]
-
   /**
    * ClickUp's two stock grays. It shows a status in either as a faint gray badge, so "to do" recedes, and fills
    * the badge with any other color.
    */
   fun isPlainStatus(argb: Long): Boolean = argb == 0xFF87909E || argb == 0xFFD3D3D3
 
-  /** [argb] moved toward white (or black, on a light background) until it reads as small text on [background]. */
-  fun legible(argb: Long, background: Long): Long {
+  /** [argb] moved toward white (or black, on a light background) until it reaches [contrast] on [background] (4.5 for small text). */
+  fun legible(argb: Long, background: Long, contrast: Double = 4.5): Long {
     val target = if (isDark(background)) 0xFFL else 0x00L
     for (step in 0..10) {
       fun ch(shift: Int): Long { val c = (argb shr shift) and 0xFF; return (c + (target - c) * step / 10) shl shift }
       val mixed = 0xFF000000 or ch(16) or ch(8) or ch(0)
       val (a, b) = luminance(mixed) to luminance(background)
-      if ((maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05) >= 4.5) return mixed
+      if ((maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05) >= contrast) return mixed
     }
     return 0xFF000000 or (target shl 16) or (target shl 8) or target
   }

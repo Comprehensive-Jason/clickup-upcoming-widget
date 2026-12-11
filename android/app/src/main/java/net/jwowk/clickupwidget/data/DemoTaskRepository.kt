@@ -99,6 +99,7 @@ class DemoTaskRepository(nowMs: Long) : TaskRepository {
         name = name,
         listId = task.listId,
         listName = list?.name.orEmpty(),
+        listColorHex = LIST_COLORS[task.listId],
         dueMs = task.dueMs,
         priority = task.priority,
         priorityColorHex = PRIORITY_COLORS[task.priority],
@@ -127,6 +128,7 @@ class DemoTaskRepository(nowMs: Long) : TaskRepository {
         name = name,
         listId = list.id,
         listName = list.name,
+        listColorHex = LIST_COLORS[list.id],
         dueMs = due(days),
         priority = priority,
         priorityColorHex = PRIORITY_COLORS[priority],
@@ -165,6 +167,9 @@ class DemoTaskRepository(nowMs: Long) : TaskRepository {
       ListRef("demo-list-operations", "Operations", "Demo space"),
       ListRef("demo-list-marketing", "Marketing", "Demo space"),
     )
+
+    /** Marketing has none, as most ClickUp lists don't. */
+    private val LIST_COLORS = mapOf("demo-list-engineering" to "#5f55ee", "demo-list-operations" to "#f76808")
 
     private val PRIORITY_COLORS = mapOf(
       Priority.URGENT to "#f50000",

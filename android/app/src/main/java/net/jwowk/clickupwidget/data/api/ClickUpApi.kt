@@ -7,6 +7,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -46,7 +47,7 @@ import kotlin.coroutines.resumeWithException
  * ClickUp API v2 client. Android-free so it can be unit-tested against MockWebServer.
  * Every call runs on Dispatchers.IO. Only the first page of any task list is read (iCUE parity).
  *
- * In-memory caches (account identity, list statuses) are dropped whenever [tokenProvider]
+ * In-memory caches (account identity, list statuses and colors) are dropped whenever [tokenProvider]
  * returns a different token than on the previous call.
  */
 class ClickUpApi(
@@ -57,9 +58,9 @@ class ClickUpApi(
 ) {
   private class Identity(val userId: Long, val username: String, val email: String, val teams: List<Workspace>)
 
-  private class CachedStatuses(val statuses: List<TaskStatus>, val loadedAt: Long)
+  private class CachedList(val statuses: List<TaskStatus>, val colorHex: String?, val loadedAt: Long)
 
-  private val statusCache = ConcurrentHashMap<String, CachedStatuses>()
+  private val listCache = ConcurrentHashMap<String, CachedList>()
   @Volatile private var identity: Identity? = null
   @Volatile private var cachedFor: String? = null
 
@@ -126,7 +127,7 @@ class ClickUpApi(
       }
       val statuses = bestEffort { listStatuses(config.listId) }.orEmpty()
       val teams = bestEffort { identity().teams }.orEmpty()
-      return TaskFetch(tasks, workspaceName(teams, config.workspaceId).orEmpty(), statuses)
+      return TaskFetch(withListColors(tasks), workspaceName(teams, config.workspaceId).orEmpty(), statuses)
     }
     val id = identity()
     val workspaceId = config.workspaceId ?: id.teams.firstOrNull()?.id ?: throw IllegalStateException("No workspace")
@@ -139,7 +140,7 @@ class ClickUpApi(
         addQueryParameter("page", page.toString())
       }
     }
-    return TaskFetch(tasks, workspaceName(id.teams, workspaceId).orEmpty(), emptyList())
+    return TaskFetch(withListColors(tasks), workspaceName(id.teams, workspaceId).orEmpty(), emptyList())
   }
 
   /**
@@ -158,11 +159,28 @@ class ClickUpApi(
     return tasks.distinctBy { it.id }
   }
 
-  /** Statuses of a list in configured order; cached per list id for [STATUS_TTL_MS]. */
-  suspend fun listStatuses(listId: String): List<TaskStatus> {
+  /** Statuses of a list in configured order; cached per list id for [LIST_TTL_MS]. */
+  suspend fun listStatuses(listId: String): List<TaskStatus> = list(listId).statuses
+
+  /**
+   * [tasks] with their lists' colors, which ClickUp sends only with the list itself: one request per list, cached
+   * for [LIST_TTL_MS]. Colors are decoration, so a list that fails or is slow just goes without.
+   */
+  private suspend fun withListColors(tasks: List<TaskItem>): List<TaskItem> {
+    val ids = tasks.mapNotNull { it.listId }.distinct().take(MAX_COLORED_LISTS)
+    val colors = withContext(Dispatchers.IO) {
+      ids.map { id ->
+        async { id to (withTimeoutOrNull(LIST_COLOR_TIMEOUT_MS) { bestEffort { list(id) } } ?: listCache[id])?.colorHex }
+      }.awaitAll().toMap()
+    }
+    return tasks.map { it.copy(listColorHex = colors[it.listId]) }
+  }
+
+  private suspend fun list(listId: String): CachedList {
     checkToken()
-    statusCache[listId]?.let { if (clock() - it.loadedAt < STATUS_TTL_MS) return it.statuses }
-    val statuses = getJson(path("list", listId))
+    listCache[listId]?.let { if (clock() - it.loadedAt < LIST_TTL_MS) return it }
+    val body = getJson(path("list", listId))
+    val statuses = body
       .array("statuses").mapNotNull { s ->
         val o = s.asObject() ?: return@mapNotNull null
         val name = o.str("status") ?: return@mapNotNull null
@@ -174,8 +192,7 @@ class ClickUpApi(
         )
       }
       .sortedBy { it.orderIndex }
-    statusCache[listId] = CachedStatuses(statuses, clock())
-    return statuses
+    return CachedList(statuses, listColor(body), clock()).also { listCache[listId] = it }
   }
 
   /**
@@ -230,7 +247,7 @@ class ClickUpApi(
     try {
       execute(authed(path("task", taskId), token).put(body).build()) { }
     } catch (e: ClickUpApiException) {
-      if (listId != null) statusCache.remove(listId) else statusCache.clear()
+      if (listId != null) listCache.remove(listId) else listCache.clear()
       throw e
     }
   }
@@ -265,7 +282,8 @@ class ClickUpApi(
       if (me != null) put("assignees", JsonArray(listOf(JsonPrimitive(me))))
     }.toString().toRequestBody(JSON_MEDIA)
     val created = execute(authed(path("list", task.listId, "task"), token).post(body).build()) { JSON.parseToJsonElement(it) }
-    return shapeTask(created) ?: throw IOException("Unexpected response creating task")
+    val shaped = shapeTask(created) ?: throw IOException("Unexpected response creating task")
+    return shaped.copy(listColorHex = listCache[task.listId]?.colorHex)
   }
 
   private suspend fun fetchSubtasksViaParent(parent: TaskItem): List<TaskItem> {
@@ -285,7 +303,7 @@ class ClickUpApi(
     if (token != cachedFor) {
       synchronized(this) {
         if (token != cachedFor) {
-          statusCache.clear()
+          listCache.clear()
           identity = null
           cachedFor = token
         }
@@ -377,7 +395,12 @@ class ClickUpApi(
     /** "Claude: created 2026-11-29." and the like, which would otherwise be all the widget shows. */
     private val AI_STAMP = Regex("^Claude: \\w+ \\d{4}-\\d{2}-\\d{2}[^.]*\\.\\s*")
     private const val MAX_PAGES = 10
-    private const val STATUS_TTL_MS = 10 * 60 * 1000L
+    private const val LIST_TTL_MS = 10 * 60 * 1000L
+    private const val LIST_COLOR_TIMEOUT_MS = 8_000L
+    /** Keeps one refresh well under ClickUp's 100 requests a minute. */
+    private const val MAX_COLORED_LISTS = 30
+    /** How ClickUp writes "no color" on a list. */
+    private val NO_COLOR = setOf("", "#fff", "#ffffff", "none")
     private const val UNTITLED = "(untitled)"
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
     private val JSON = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -385,6 +408,10 @@ class ClickUpApi(
     /** One line, so the widget caches little per task and never shows a blank first line. */
     private fun snippet(text: String?): String = 
       text.orEmpty().replace(WHITESPACE, " ").trim().replace(AI_STAMP, "").take(MAX_SNIPPET)
+
+    /** A list's color: ClickUp keeps it in the list's "status" object. */
+    private fun listColor(list: JsonElement): String? =
+      list.asObject()?.get("status").asObject()?.str("color")?.takeIf { it.trim().lowercase() !in NO_COLOR }
 
     /**
      * ClickUp task JSON → [TaskItem], leniently. Subtasks carry `list: null`; when [inherit] is given,
@@ -403,6 +430,7 @@ class ClickUpApi(
         name = o.str("name")?.takeIf { it.isNotBlank() } ?: UNTITLED,
         listId = list?.str("id") ?: inherit?.listId,
         listName = list?.str("name") ?: inherit?.listName.orEmpty(),
+        listColorHex = inherit?.listColorHex,
         dueMs = o.long("due_date")?.takeIf { it > 0 },
         priority = Priority.fromKey(priority?.str("priority")),
         priorityColorHex = priority?.str("color"),
