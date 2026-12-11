@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- Lets us see whether the ClickUp app is installed, to open tasks in it. -->
+    <!-- Lets us see whether the ClickUp app is installed, to open and create tasks in it. -->
     <queries>
         <package android:name="co.mangotechnologies.clickup" />
     </queries>
@@ -56,7 +56,7 @@
             android:taskAffinity="net.jwowk.clickupwidget.detail"
             android:theme="@style/Theme.ClickUpTasks.Sheet" />
 
-        <!-- "New task" sheet, opened from the widget header's + button. -->
+        <!-- The widget header's + button: opens ClickUp's new-task screen, or our own sheet without the app. -->
         <activity
             android:name=".ui.newtask.NewTaskActivity"
             android:exported="false"

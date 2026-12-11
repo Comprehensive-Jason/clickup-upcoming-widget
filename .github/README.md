@@ -1,6 +1,6 @@
 # ClickUp Upcoming
 
-An Android home-screen widget for ClickUp that looks like Todoist's Upcoming widget. It lists your overdue tasks first, then today's, then each following day's. Tapping a task opens it in ClickUp.
+An Android home-screen widget for ClickUp that looks like Todoist's Upcoming widget. It lists your overdue tasks first, then today's, then each following day's. Tapping a task opens it in ClickUp, and the + button opens ClickUp's new-task screen.
 
 <img src="../android/app/src/main/res/drawable-nodpi/widget_preview.png" width="360" alt="The widget with sample tasks: an Overdue section, then Today, Tomorrow, and later days">
 

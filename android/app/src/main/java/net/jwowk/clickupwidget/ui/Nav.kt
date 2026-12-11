@@ -43,6 +43,16 @@ object Nav {
   fun clickUpHomeIntent(context: Context): Intent =
     context.packageManager.getLaunchIntentForPackage(CLICKUP_APP) ?: clickUpIntent(context, "https://app.clickup.com")
 
+  /**
+   * The ClickUp app's own new-task screen: the same message its stock widget's "+ Task" button sends (seen in
+   * ClickUp 7.7.1). It's undocumented, so callers must handle it failing to start.
+   */
+  fun clickUpNewTaskIntent(): Intent =
+    Intent()
+      .setClassName(CLICKUP_APP, "$CLICKUP_APP.MainActivity")
+      .putExtra("shareAction", "createTask")
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
   private fun clickUpIntent(context: Context, url: String): Intent {
     val view = Intent(Intent.ACTION_VIEW, Uri.parse(url))
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -55,7 +65,7 @@ object Nav {
       runCatching { json.decodeFromString(TaskItem.serializer(), it) }.getOrNull()
     }
 
-  /** "New task" sheet from widget [appWidgetId] (list mode: that list; My Tasks: pick a list). */
+  /** New task from widget [appWidgetId]: ClickUp's own screen, or our sheet when that can't open. */
   fun newTaskIntent(context: Context, appWidgetId: Int): Intent =
     Intent(context, NewTaskActivity::class.java)
       .setData(Uri.parse("clickupwidget://newtask/$appWidgetId"))
