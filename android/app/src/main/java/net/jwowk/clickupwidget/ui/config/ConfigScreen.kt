@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
 import net.jwowk.clickupwidget.R
 import net.jwowk.clickupwidget.ui.common.TokenEntryCard
 
-/** Per-widget settings: sticky live preview on top, Source and Style forms below, Save in the top and bottom bars. */
+/** Per-widget settings: sticky live preview on top, Style and Source forms below, Save in the top and bottom bars. */
 @Composable
 internal fun ConfigScreen(vm: ConfigViewModel, saving: Boolean, onSave: () -> Unit, onCancel: () -> Unit) {
   var previewVisible by rememberSaveable { mutableStateOf(true) }
@@ -110,8 +110,8 @@ internal fun ConfigScreen(vm: ConfigViewModel, saving: Boolean, onSave: () -> Un
             TextButton(onClick = vm::useSampleTasks) { Text(stringResource(R.string.ui_use_sample_tasks)) }
           }
         }
-        SourceSection(vm)
         StyleSection(vm)
+        SourceSection(vm)
         Text(
           stringResource(R.string.ui_config_launcher_note),
           style = MaterialTheme.typography.bodySmall,

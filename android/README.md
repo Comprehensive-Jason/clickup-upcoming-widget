@@ -4,7 +4,7 @@ A personal fork of [joshuawowk/icue-widget-clickup](https://github.com/joshuawow
 
 - **Upcoming layout** (the new default for "Show"): Overdue, then Today, then each following day. Undated and finished tasks stay out. Logic and headings: `data/Upcoming.kt`.
 - **Tapping a task opens ClickUp**; the original details sheet is a widget setting.
-- **Looks like Todoist's Upcoming widget:** a two-line row with ClickUp's status circle (dashed, half filled, or checked) in the priority color, then the date, a description icon, ClickUp's status badge, and tags, with the list at the right. The status and list icons are ClickUp's own, from its web app; a list icon takes the list's ClickUp color, or gray if it has none. Colors are in `style/Palettes.kt` (`TodoistDark`, `TodoistLight`); sizes are in `Dims` in `widget/WidgetContent.kt`. Subtasks are included.
+- **Looks like Todoist's Upcoming widget:** a two-line row with ClickUp's status circle (dashed, half filled, or checked) in the priority color, then the subtask count (done/all), the date, a description icon, ClickUp's status badge, and tags, with the list at the right. The status, subtask, and list icons are ClickUp's own, from its web app; a list icon takes the list's ClickUp color, or gray if it has none. Colors are in `style/Palettes.kt` (`TodoistDark`, `TodoistLight`); sizes are in `Dims` in `widget/WidgetContent.kt`. Subtasks are included.
 - **Read-only by default:** tapping the ring to complete a task is a widget setting, off.
 - Dates follow Todoist's format ("Nov 28"). When a refresh fails, the header says "offline" and when it last updated.
 
@@ -63,7 +63,7 @@ ClickUp API with your personal token — no companion service.
     not Pixel-only — any Android 12+ phone with dynamic color works, though OEM palettes vary)
   - **ClickUp dark / light / follow dark mode** — the iCUE look
   - **Custom** text / accent / background colors
-  - Background opacity (the header stays opaque), text size (80–140 %), row density, optional background
+  - Background opacity, text size (80–140 %), row density, optional background
     image with blur (shown below the header),
     and toggles for subtitle, count, list names, requester, due chips, priority, tags and stars
 - **Refresh** every 15 / 30 / 60 / 120 min (Android's background minimum is 15 min) and on demand

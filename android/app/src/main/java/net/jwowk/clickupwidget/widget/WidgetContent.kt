@@ -244,8 +244,7 @@ private fun ColumnScope.Ready(state: WidgetState, config: WidgetConfig, colors: 
   val now = System.currentTimeMillis()
   val view = state.view(now)
   val barOpen = state.ui.filterBarOpen
-  // The header band stays opaque (full width; the widget's rounded corners clip it); only the list below
-  // takes the background opacity / image.
+  // Full width: the widget's rounded corners clip it.
   Column(modifier = GlanceModifier.fillMaxWidth().background(colors.headerBackground)) {
     Header(state, config, view, barOpen, colors, dims, env)
   }
@@ -665,23 +664,29 @@ private fun Ring(task: TaskItem, inFlight: Boolean, config: WidgetConfig, colors
   }
 }
 
-/** What [Details] leaves free for the list name, and at least a third of the line. */
+/** What [Details] leaves free for the list name, and at least [LEAST_LIST_SHARE] of the line. */
 private fun listNameRoom(row: TaskRow, dateLabel: String?, config: WidgetConfig, dims: Dims): Float {
   val details = fixedDetails(row, dateLabel, config, dims) +
     labels(row, dateLabel, config, dims).sumOf { dims.measure.widthDp(it.first, dims.meta, false) + 7.0 }.toFloat()
-  return maxOf(metaLine(dims) - details, metaLine(dims) * MIN_LIST_SHARE)
+  return maxOf(metaLine(dims) - details, metaLine(dims) * LEAST_LIST_SHARE)
 }
 
 /** Width of a row's second line, less the list icon. */
 private fun metaLine(dims: Dims) = dims.textWidth - dims.icon.value - 11f
 
-/** Width of everything in [Details] that always shows: date, description icon, and status. */
+/** Width of everything in [Details] that always shows: subtasks, date, description icon, and status. */
 private fun fixedDetails(row: TaskRow, dateLabel: String?, config: WidgetConfig, dims: Dims): Float {
   val icon = dims.icon.value
-  return (if (config.showDueChip && dateLabel != null) icon + 3f + dims.measure.widthDp(dateLabel, dims.meta, false) + 6f else 0f) +
-    (if (!dims.showSnippet && row.task.snippet.isNotEmpty()) icon + 6f else 0f) +
+  fun iconAndText(text: String) = icon + 3f + dims.measure.widthDp(text, dims.meta, false) + 6f
+  return (subtaskLabel(row.task, config)?.let(::iconAndText) ?: 0f) +
+    (if (config.showDueChip && dateLabel != null) iconAndText(dateLabel) else 0f) +
+    (if (config.showDescriptionIcon && !dims.showSnippet && row.task.snippet.isNotEmpty()) icon + 6f else 0f) +
     (statusName(row.task, config)?.let { 10f * dims.scale + 11f + dims.measure.widthDp(it, dims.badge, true) + 7f } ?: 0f)
 }
+
+/** Subtasks done and in all, as Todoist shows them ("0/2"), or null when there are none to show. */
+private fun subtaskLabel(task: TaskItem, config: WidgetConfig): String? =
+  if (config.showSubtasks && task.subtaskCount > 0) "${task.subtasksDone}/${task.subtaskCount}" else null
 
 /** The status as ClickUp writes it, "IN PROGRESS", or null when it's not shown. */
 private fun statusName(task: TaskItem, config: WidgetConfig): String? =
@@ -698,7 +703,7 @@ private fun labels(row: TaskRow, dateLabel: String?, config: WidgetConfig, dims:
     if (dims.showRequester && !task.requester.isNullOrBlank()) add(task.requester to null)
   }
   val line = metaLine(dims)
-  val name = minOf(dims.measure.widthDp(task.listName, dims.meta, false), line * MIN_LIST_SHARE)
+  val name = minOf(dims.measure.widthDp(task.listName, dims.meta, false), line * TAGS_LIST_SHARE)
   var room = line - name - fixedDetails(row, dateLabel, config, dims)
   return all.filter { (text, _) ->
     val width = dims.measure.widthDp(text, dims.meta, false) + 7f
@@ -706,11 +711,18 @@ private fun labels(row: TaskRow, dateLabel: String?, config: WidgetConfig, dims:
   }
 }
 
-/** Left side of a row's second line. At most 8 parts: RemoteViews rows take no more than 10. */
+/** Left side of a row's second line. At most 9 parts: RemoteViews rows take no more than 10. */
 @Composable
 private fun Details(row: TaskRow, dateLabel: String?, config: WidgetConfig, colors: WidgetColors, dims: Dims) {
   val task = row.task
   val due = row.due
+  subtaskLabel(task, config)?.let {
+    Row(modifier = GlanceModifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+      Icon(R.drawable.ic_w_subtask, colors.muted, dims.icon)
+      Spacer(GlanceModifier.width(3.dp))
+      Text(it, style = style(colors.muted, dims.meta), maxLines = 1)
+    }
+  }
   if (config.showDueChip && due != null && dateLabel != null) {
     val color = when (due.cls) {
       DueClass.OVERDUE -> colors.overdue
@@ -725,7 +737,7 @@ private fun Details(row: TaskRow, dateLabel: String?, config: WidgetConfig, colo
       Text(dateLabel, style = style(color, dims.meta), maxLines = 1)
     }
   }
-  if (!dims.showSnippet && task.snippet.isNotEmpty()) {
+  if (config.showDescriptionIcon && !dims.showSnippet && task.snippet.isNotEmpty()) {
     Box(GlanceModifier.padding(end = 6.dp)) { Icon(R.drawable.ic_w_description, colors.muted, dims.icon) }
   }
   statusName(task, config)?.let { StatusBadge(it, task, colors, dims) }
@@ -741,8 +753,9 @@ private fun Details(row: TaskRow, dateLabel: String?, config: WidgetConfig, colo
 
 private const val MAX_TAGS = 4
 
-/** The list name never shrinks below this share of its line. */
-private const val MIN_LIST_SHARE = 0.36f
+/** The list name never shrinks below this share of its line, and tags only show if it keeps the larger share. */
+private const val LEAST_LIST_SHARE = 0.2f
+private const val TAGS_LIST_SHARE = 0.36f
 
 /** ClickUp's status circle: dashed to start, half filled under way, checked when done. */
 private fun statusIcon(task: TaskItem): Int = when {

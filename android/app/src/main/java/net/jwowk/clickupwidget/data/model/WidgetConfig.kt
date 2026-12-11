@@ -104,6 +104,10 @@ data class WidgetConfig(
   val showPriority: Boolean = true,
   /** Tag names, in their own colors. */
   val showTags: Boolean = true,
+  /** Subtasks done and in all, e.g. "0/2". */
+  val showSubtasks: Boolean = true,
+  /** The icon that says a task has a description. */
+  val showDescriptionIcon: Boolean = true,
   /** "Requester" custom field (color dot + name) in each row's meta line. */
   val showRequester: Boolean = false,
   /** Optional processed (downscaled, pre-blurred) background image in app-private storage. */

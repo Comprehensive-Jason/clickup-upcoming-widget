@@ -185,6 +185,7 @@ class ConfigViewModel(app: Application, val appWidgetId: Int) : AndroidViewModel
       showSubtitle = d.showSubtitle, showCount = d.showCount, showListName = d.showListName,
       showDueChip = d.showDueChip, showStatus = d.showStatus,
       showPriority = d.showPriority, showTags = d.showTags, showRequester = d.showRequester,
+      showSubtasks = d.showSubtasks, showDescriptionIcon = d.showDescriptionIcon,
       showSnippet = d.showSnippet, showCheckCircle = d.showCheckCircle,
       backgroundImagePath = null, backgroundBlur = 0,
     )

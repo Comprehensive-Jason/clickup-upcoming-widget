@@ -78,6 +78,8 @@
 
     <!-- Style section -->
     <string name="ui_section_style">Style</string>
+    <string name="ui_section_rows">On each task</string>
+    <string name="ui_section_header">In the header</string>
     <string name="ui_theme">Theme</string>
     <string name="ui_theme_system_note">Uses your wallpaper colors (Android 12+)</string>
     <string name="ui_theme_system_legacy">Your Android version uses the default Material palette</string>
@@ -88,18 +90,20 @@
     <string name="ui_hex_color_invalid">Use the form #RRGGBB</string>
     <string name="ui_bg_opacity">Background opacity</string>
     <string name="ui_text_size">Text size</string>
-    <string name="ui_density">Density</string>
-    <string name="ui_show_subtitle">Show subtitle</string>
-    <string name="ui_show_count">Show task count</string>
-    <string name="ui_show_list_name">Show list name</string>
-    <string name="ui_show_requester">Show requester</string>
-    <string name="ui_show_due_chip">Show date</string>
-    <string name="ui_show_status">Show status</string>
-    <string name="ui_show_priority">Color the ring by priority</string>
-    <string name="ui_show_snippet">Show start of description</string>
-    <string name="ui_show_check_circle">Tapping the ring completes the task in ClickUp</string>
+    <string name="ui_density">Spacing</string>
+    <string name="ui_show_subtitle">Workspace and last update</string>
+    <string name="ui_show_count">Number of tasks</string>
+    <string name="ui_show_list_name">List</string>
+    <string name="ui_show_requester">Requester</string>
+    <string name="ui_show_due_chip">Date</string>
+    <string name="ui_show_status">Status</string>
+    <string name="ui_show_priority">Circle in the priority color</string>
+    <string name="ui_show_snippet">First line of the description</string>
+    <string name="ui_show_check_circle">Tapping the circle completes the task in ClickUp</string>
     <string name="ui_tap_action">Tapping a task</string>
-    <string name="ui_show_tags">Show tags</string>
+    <string name="ui_show_tags">Tags</string>
+    <string name="ui_show_subtasks">Subtask count</string>
+    <string name="ui_show_description_icon">Icon for a description</string>
     <string name="ui_bg_image">Background image</string>
     <string name="ui_pick_image">Choose image</string>
     <string name="ui_replace_image">Replace image</string>

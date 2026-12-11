@@ -29,7 +29,7 @@ class ClickUpApiTest {
 
   private fun api() = ClickUpApi(server.url("/api/v2").toString().trimEnd('/'), { token }, OkHttpClient())
 
-  /** Route key is "METHOD /path" (no query). Unrouted requests get a 404. */
+  /** Route key is "METHOD /path" (no query), plus "#lists" for the subtask-count query. Unrouted requests get a 404. */
   private fun route(key: String, body: String, code: Int = 200) {
     routes[key] = MockResponse().setResponseCode(code).setBody(body)
   }
@@ -41,6 +41,7 @@ class ClickUpApiTest {
       override fun dispatch(request: RecordedRequest): MockResponse {
         seen += request
         val key = "${request.method} ${request.requestUrl!!.encodedPath.removePrefix("/api/v2")}"
+        if (request.requestUrl!!.queryParameter("list_ids[]") != null) return routes["$key#lists"] ?: MockResponse().setResponseCode(404)
         val page = request.requestUrl!!.queryParameter("page")
         return page?.let { routes["$key#page=$it"] } ?: routes[key] ?: MockResponse().setResponseCode(404)
       }
@@ -138,6 +139,34 @@ class ClickUpApiTest {
     assertEquals(expected, api.fetchTasks(WidgetConfig()).tasks.map { it.listColorHex })
     assertEquals(expected, api.fetchTasks(WidgetConfig()).tasks.map { it.listColorHex })
     assertEquals(1, requests("/list/1").size)
+  }
+
+  @Test
+  fun subtaskCounts_includeClosedSubtasksButOnlyDirectOnes() = runTest {
+    route("GET /team/9001/task", """{"tasks":[
+        {"id":"a","name":"A","list":{"id":"1","name":"L"}},
+        {"id":"b","name":"B","list":{"id":"2","name":"M"}}]}""")
+    route("GET /team/9001/task#lists", """{"tasks":[
+        {"id":"a","name":"A","list":{"id":"1"}},
+        {"id":"a1","name":"A1","parent":"a","status":{"status":"done","type":"closed"}},
+        {"id":"a2","name":"A2","parent":"a","status":{"status":"doing","type":"custom"}},
+        {"id":"a3","name":"A3","parent":"a","status":{"status":"shipped","type":"done"}},
+        {"id":"a2x","name":"A2x","parent":"a2","status":{"status":"to do","type":"open"}},
+        {"id":"b","name":"B","list":{"id":"2"}}],"last_page":true}""")
+    val (a, b) = api().fetchTasks(WidgetConfig()).tasks
+    assertEquals(3 to 2, a.subtaskCount to a.subtasksDone)
+    assertEquals(0 to 0, b.subtaskCount to b.subtasksDone)
+    val query = seen.map { it.requestUrl!! }.single { it.queryParameter("list_ids[]") != null }
+    assertEquals(listOf("1", "2"), query.queryParameterValues("list_ids[]"))
+    assertEquals("true", query.queryParameter("include_closed"))
+    assertNull(query.queryParameter("assignees[]"))
+  }
+
+  @Test
+  fun subtaskCounts_failingLeavesTasksAlone() = runTest {
+    route("GET /team/9001/task", """{"tasks":[{"id":"a","name":"A","list":{"id":"1","name":"L"}}]}""")
+    route("GET /team/9001/task#lists", """{"err":"nope"}""", code = 500)
+    assertEquals(listOf("a" to 0), api().fetchTasks(WidgetConfig()).tasks.map { it.id to it.subtaskCount })
   }
 
   @Test
@@ -411,7 +440,8 @@ class ClickUpApiTest {
     route("GET /team/9001/task#page=2", page(900..901, last = true)) // must never be requested
     val tasks = api().fetchTasks(WidgetConfig()).tasks
     assertEquals(103, tasks.size)
-    assertEquals(listOf("0", "1"), requests("/team/9001/task").map { it.requestUrl!!.queryParameter("page") })
+    val own = requests("/team/9001/task").map { it.requestUrl!! }.filter { it.queryParameter("list_ids[]") == null }
+    assertEquals(listOf("0", "1"), own.map { it.queryParameter("page") })
   }
 
   @Test

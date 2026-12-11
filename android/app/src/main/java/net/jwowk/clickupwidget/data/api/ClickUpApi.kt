@@ -127,7 +127,7 @@ class ClickUpApi(
       }
       val statuses = bestEffort { listStatuses(config.listId) }.orEmpty()
       val teams = bestEffort { identity().teams }.orEmpty()
-      return TaskFetch(withListColors(tasks), workspaceName(teams, config.workspaceId).orEmpty(), statuses)
+      return TaskFetch(withExtras(tasks, config.workspaceId ?: teams.firstOrNull()?.id), workspaceName(teams, config.workspaceId).orEmpty(), statuses)
     }
     val id = identity()
     val workspaceId = config.workspaceId ?: id.teams.firstOrNull()?.id ?: throw IllegalStateException("No workspace")
@@ -140,14 +140,15 @@ class ClickUpApi(
         addQueryParameter("page", page.toString())
       }
     }
-    return TaskFetch(withListColors(tasks), workspaceName(id.teams, workspaceId).orEmpty(), emptyList())
+    return TaskFetch(withExtras(tasks, workspaceId), workspaceName(id.teams, workspaceId).orEmpty(), emptyList())
   }
 
   /**
    * Every page of a paged task listing (ClickUp returns up to 100 per page and `last_page`). The iCUE widget
-   * read page 0 only, which silently dropped tasks for anyone with 100+ open tasks. Capped at [MAX_PAGES].
+   * read page 0 only, which silently dropped tasks for anyone with 100+ open tasks. Capped at [MAX_PAGES];
+   * past that, the rest are dropped, or with [orFail] it throws.
    */
-  private suspend fun allPages(url: (page: Int) -> HttpUrl): List<TaskItem> {
+  private suspend fun allPages(orFail: Boolean = false, url: (page: Int) -> HttpUrl): List<TaskItem> {
     val tasks = mutableListOf<TaskItem>()
     for (page in 0 until MAX_PAGES) {
       val body = getJson(url(page))
@@ -155,6 +156,7 @@ class ClickUpApi(
       batch.mapNotNullTo(tasks) { shapeTask(it) }
       val lastPage = body.asObject()?.get("last_page").asString()?.toBooleanStrictOrNull()
       if (lastPage == true || batch.size < PAGE_SIZE) break
+      if (orFail && page == MAX_PAGES - 1) throw IOException("More than $MAX_PAGES pages")
     }
     return tasks.distinctBy { it.id }
   }
@@ -163,17 +165,38 @@ class ClickUpApi(
   suspend fun listStatuses(listId: String): List<TaskStatus> = list(listId).statuses
 
   /**
-   * [tasks] with their lists' colors, which ClickUp sends only with the list itself: one request per list, cached
-   * for [LIST_TTL_MS]. Colors are decoration, so a list that fails or is slow just goes without.
+   * [tasks] with what ClickUp doesn't send along with them: their lists' colors and their subtask counts. Both are
+   * extras, so whatever fails or is slow is just left out.
    */
-  private suspend fun withListColors(tasks: List<TaskItem>): List<TaskItem> {
-    val ids = tasks.mapNotNull { it.listId }.distinct().take(MAX_COLORED_LISTS)
-    val colors = withContext(Dispatchers.IO) {
-      ids.map { id ->
-        async { id to (withTimeoutOrNull(LIST_COLOR_TIMEOUT_MS) { bestEffort { list(id) } } ?: listCache[id])?.colorHex }
-      }.awaitAll().toMap()
+  private suspend fun withExtras(tasks: List<TaskItem>, workspaceId: String?): List<TaskItem> {
+    val listIds = tasks.mapNotNull { it.listId }.distinct().take(MAX_LISTS)
+    return withContext(Dispatchers.IO) {
+      val colors = listIds.map { id ->
+        async { id to (withTimeoutOrNull(LIST_TIMEOUT_MS) { bestEffort { list(id) } } ?: listCache[id])?.colorHex }
+      }
+      val children = withTimeoutOrNull(SUBTASKS_TIMEOUT_MS) { bestEffort { subtasks(workspaceId, listIds) } }.orEmpty()
+      val colorOf = colors.awaitAll().toMap()
+      tasks.map { task ->
+        val subs = children[task.id].orEmpty()
+        task.copy(listColorHex = colorOf[task.listId], subtaskCount = subs.size, subtasksDone = subs.count { it.isDone })
+      }
     }
-    return tasks.map { it.copy(listColorHex = colors[it.listId]) }
+  }
+
+  /**
+   * Every subtask in [listIds], by parent id. Needs its own query because the widget's tasks leave out subtasks that
+   * are closed or someone else's. All or nothing: part of the lists would give wrong counts.
+   */
+  private suspend fun subtasks(workspaceId: String?, listIds: List<String>): Map<String, List<TaskItem>> {
+    if (workspaceId == null || listIds.isEmpty()) return emptyMap()
+    return allPages(orFail = true) { page ->
+      path("team", workspaceId, "task") {
+        listIds.forEach { addQueryParameter("list_ids[]", it) }
+        addQueryParameter("include_closed", "true")
+        addQueryParameter("subtasks", "true")
+        addQueryParameter("page", page.toString())
+      }
+    }.filter { it.parentId != null }.groupBy { it.parentId!! }
   }
 
   private suspend fun list(listId: String): CachedList {
@@ -396,9 +419,10 @@ class ClickUpApi(
     private val AI_STAMP = Regex("^Claude: \\w+ \\d{4}-\\d{2}-\\d{2}[^.]*\\.\\s*")
     private const val MAX_PAGES = 10
     private const val LIST_TTL_MS = 10 * 60 * 1000L
-    private const val LIST_COLOR_TIMEOUT_MS = 8_000L
+    private const val LIST_TIMEOUT_MS = 8_000L
+    private const val SUBTASKS_TIMEOUT_MS = 15_000L
     /** Keeps one refresh well under ClickUp's 100 requests a minute. */
-    private const val MAX_COLORED_LISTS = 30
+    private const val MAX_LISTS = 30
     /** How ClickUp writes "no color" on a list. */
     private val NO_COLOR = setOf("", "#fff", "#ffffff", "none")
     private const val UNTITLED = "(untitled)"

@@ -264,7 +264,9 @@ class Handler(BaseHTTPRequestHandler):
                         continue
                     if not include_closed and not is_open(t):
                         continue
-                    if parent is None and not t.get("assigned", True):
+                    if q.get("list_ids[]") and t["list_id"] not in q["list_ids[]"]:
+                        continue
+                    if q.get("assignees[]") and not t.get("assigned", True):
                         continue
                     ts.append(task_json(t))
                 return self.send(200, page_of(ts, q))

@@ -60,6 +60,15 @@ internal fun StyleSection(vm: ConfigViewModel) {
   val config = vm.config
 
   SectionCard(stringResource(R.string.ui_section_style)) {
+    IntSliderRow(
+      label = stringResource(R.string.ui_bg_opacity),
+      value = config.backgroundOpacity,
+      range = 0..100,
+      step = 5,
+      onValueChange = { v -> vm.update { it.copy(backgroundOpacity = v) } },
+      valueText = { stringResource(R.string.ui_percent, it) },
+    )
+
     Text(stringResource(R.string.ui_theme), style = MaterialTheme.typography.bodyLarge)
     Column {
       ThemeMode.entries.forEach { mode ->
@@ -102,13 +111,6 @@ internal fun StyleSection(vm: ConfigViewModel) {
     }
 
     IntSliderRow(
-      label = stringResource(R.string.ui_bg_opacity),
-      value = config.backgroundOpacity,
-      range = 0..100,
-      onValueChange = { v -> vm.update { it.copy(backgroundOpacity = v) } },
-      valueText = { stringResource(R.string.ui_percent, it) },
-    )
-    IntSliderRow(
       label = stringResource(R.string.ui_text_size),
       value = config.textScale,
       range = 80..140,
@@ -125,21 +127,29 @@ internal fun StyleSection(vm: ConfigViewModel) {
       onSelect = { v -> vm.update { it.copy(density = v) } },
     )
 
-    SwitchRow(stringResource(R.string.ui_show_subtitle), config.showSubtitle, { v -> vm.update { it.copy(showSubtitle = v) } })
-    SwitchRow(stringResource(R.string.ui_show_count), config.showCount, { v -> vm.update { it.copy(showCount = v) } })
-    SwitchRow(stringResource(R.string.ui_show_list_name), config.showListName, { v -> vm.update { it.copy(showListName = v) } })
-    SwitchRow(stringResource(R.string.ui_show_snippet), config.showSnippet, { v -> vm.update { it.copy(showSnippet = v) } })
-    SwitchRow(stringResource(R.string.ui_show_check_circle), config.showCheckCircle, { v -> vm.update { it.copy(showCheckCircle = v) } })
-    SwitchRow(stringResource(R.string.ui_show_requester), config.showRequester, { v -> vm.update { it.copy(showRequester = v) } })
-    SwitchRow(stringResource(R.string.ui_show_due_chip), config.showDueChip, { v -> vm.update { it.copy(showDueChip = v) } })
-    SwitchRow(stringResource(R.string.ui_show_status), config.showStatus, { v -> vm.update { it.copy(showStatus = v) } })
-    SwitchRow(stringResource(R.string.ui_show_priority), config.showPriority, { v -> vm.update { it.copy(showPriority = v) } })
-    SwitchRow(stringResource(R.string.ui_show_tags), config.showTags, { v -> vm.update { it.copy(showTags = v) } })
-
     BackgroundImageControls(vm)
 
-    TextButton(onClick = vm::resetStyle) { Text(stringResource(R.string.ui_reset_style)) }
   }
+
+  SectionCard(stringResource(R.string.ui_section_rows)) {
+    SwitchRow(stringResource(R.string.ui_show_due_chip), config.showDueChip, { v -> vm.update { it.copy(showDueChip = v) } })
+    SwitchRow(stringResource(R.string.ui_show_status), config.showStatus, { v -> vm.update { it.copy(showStatus = v) } })
+    SwitchRow(stringResource(R.string.ui_show_subtasks), config.showSubtasks, { v -> vm.update { it.copy(showSubtasks = v) } })
+    SwitchRow(stringResource(R.string.ui_show_list_name), config.showListName, { v -> vm.update { it.copy(showListName = v) } })
+    SwitchRow(stringResource(R.string.ui_show_tags), config.showTags, { v -> vm.update { it.copy(showTags = v) } })
+    SwitchRow(stringResource(R.string.ui_show_priority), config.showPriority, { v -> vm.update { it.copy(showPriority = v) } })
+    SwitchRow(stringResource(R.string.ui_show_description_icon), config.showDescriptionIcon, { v -> vm.update { it.copy(showDescriptionIcon = v) } })
+    SwitchRow(stringResource(R.string.ui_show_snippet), config.showSnippet, { v -> vm.update { it.copy(showSnippet = v) } })
+    SwitchRow(stringResource(R.string.ui_show_requester), config.showRequester, { v -> vm.update { it.copy(showRequester = v) } })
+    SwitchRow(stringResource(R.string.ui_show_check_circle), config.showCheckCircle, { v -> vm.update { it.copy(showCheckCircle = v) } })
+  }
+
+  SectionCard(stringResource(R.string.ui_section_header)) {
+    SwitchRow(stringResource(R.string.ui_show_count), config.showCount, { v -> vm.update { it.copy(showCount = v) } })
+    SwitchRow(stringResource(R.string.ui_show_subtitle), config.showSubtitle, { v -> vm.update { it.copy(showSubtitle = v) } })
+  }
+
+  TextButton(onClick = vm::resetStyle) { Text(stringResource(R.string.ui_reset_style)) }
 }
 
 @Composable

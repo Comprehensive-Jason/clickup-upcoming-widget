@@ -57,6 +57,9 @@ private fun mix(a: Long, b: Long, t: Float): Long {
   return 0xFF000000 or m(16) or m(8) or m(0)
 }
 
+/** A see-through widget's header: a second layer over the background would be less see-through than the rest. */
+private val CLEAR = ColorProvider(Color.Transparent)
+
 /** WCAG's contrast for icons. */
 private const val ICON_CONTRAST = 3.0
 
@@ -72,7 +75,7 @@ internal fun widgetColors(config: WidgetConfig): WidgetColors {
     fun pair(f: (RawPalette) -> Long) = DayNight(day = argb(f(light)), night = argb(f(dark)))
     return WidgetColors(
       background = if (q == 100) c.widgetBackground else ColorProvider(BG_RES[q / 10]),
-      headerBackground = c.widgetBackground,
+      headerBackground = if (q == 100) c.widgetBackground else CLEAR,
       text = c.onSurface,
       muted = c.onSurfaceVariant,
       faded = c.onSurfaceVariant,
@@ -100,7 +103,7 @@ internal fun widgetColors(config: WidgetConfig): WidgetColors {
   fun pick(f: (RawPalette) -> Long): ColorProvider = DayNight(day = argb(f(day)), night = argb(f(night)))
   return WidgetColors(
     background = pick { Palettes.withAlpha(it.background, opacity) },
-    headerBackground = pick { Palettes.withAlpha(it.header, 1f) },
+    headerBackground = if (opacity == 1f) pick { it.header } else CLEAR,
     text = pick { it.text },
     muted = pick { it.muted },
     faded = pick { Palettes.withAlpha(it.text, 0.40f) },

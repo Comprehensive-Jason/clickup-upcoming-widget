@@ -66,6 +66,9 @@ data class TaskItem(
   /** Web URL of the task (https://app.clickup.com/t/<id>). */
   val url: String? = null,
   val parentId: String? = null,
+  /** Direct subtasks, whoever they're assigned to, and how many of them are done. 0 if none (or not loaded). */
+  val subtaskCount: Int = 0,
+  val subtasksDone: Int = 0,
   /** Time estimate in milliseconds, or null. */
   val estimateMs: Long? = null,
   /** Start of the description on one line, possibly empty. */

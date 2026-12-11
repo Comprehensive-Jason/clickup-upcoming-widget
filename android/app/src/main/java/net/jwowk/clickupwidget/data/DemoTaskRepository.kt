@@ -45,7 +45,7 @@ class DemoTaskRepository(nowMs: Long) : TaskRepository {
     val open = tasks.filter {
       !it.isDone && if (config.isListMode) it.listId == config.listId else it.id !in notMine
     }
-    TaskFetch(open, SAMPLE_WORKSPACE_NAME, if (config.isListMode) STATUSES else emptyList())
+    TaskFetch(open.map { withCounts(it, subtasks) }, SAMPLE_WORKSPACE_NAME, if (config.isListMode) STATUSES else emptyList())
   }
 
   override suspend fun listStatuses(listId: String): List<TaskStatus> = STATUSES
@@ -150,7 +150,12 @@ class DemoTaskRepository(nowMs: Long) : TaskRepository {
         task(6, "Renew monitoring licenses", ops, 10, Priority.HIGH, TO_DO),
         task(7, "Investigate slow dashboard queries", eng, null, Priority.URGENT, REVIEW, listOf("performance")),
         task(8, "Draft newsletter copy", mkt, null, Priority.NONE, TO_DO),
-      )
+      ).let { tasks -> sampleSubtasks(tasks).let { subs -> tasks.map { withCounts(it, subs) } } }
+    }
+
+    private fun withCounts(task: TaskItem, subtasks: Map<String, List<TaskItem>>): TaskItem {
+      val subs = subtasks[task.id].orEmpty()
+      return task.copy(subtaskCount = subs.size, subtasksDone = subs.count { it.isDone })
     }
 
     const val SAMPLE_WORKSPACE_NAME = "Demo workspace"
