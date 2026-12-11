@@ -1,6 +1,6 @@
-# ClickUp Upcoming (Jason's fork)
+# ClickUp Upcoming
 
-A personal fork of [joshuawowk/icue-widget-clickup](https://github.com/joshuawowk/icue-widget-clickup) (MIT), branch `upcoming`. Only `android/` differs. The original README follows below.
+A fork of [joshuawowk/icue-widget-clickup](https://github.com/joshuawowk/icue-widget-clickup) (MIT), branch `upcoming`. Only `android/` and `.github/` differ. The original README follows below.
 
 - **Upcoming layout** (the new default for "Show"): Overdue, then Today, then each following day. Undated and finished tasks stay out. Logic and headings: `data/Upcoming.kt`.
 - **Tapping a task opens ClickUp**; the original details sheet is a widget setting.
