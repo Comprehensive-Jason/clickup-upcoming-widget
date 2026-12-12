@@ -230,7 +230,7 @@ private fun ErrorState(state: WidgetState, colors: WidgetColors, dims: Dims, env
     Spacer(GlanceModifier.height(4.dp))
     Text(
       when {
-        state.ui.refreshing -> context.getString(R.string.w_refreshing)
+        state.ui.isRefreshing(System.currentTimeMillis()) -> context.getString(R.string.w_refreshing)
         auth -> context.getString(R.string.w_error_fix_token)
         else -> context.getString(R.string.w_error_retry)
       },
@@ -280,7 +280,7 @@ private fun ColumnScope.TaskList(
   val inFlight = state.ui.pendingCompletions + state.committing
   val toastShowing = toastText(state, now, context) != null
   LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-    if (barOpen) filterBar(view, state.ui.refreshing, !headerLayout(config, dims).showRefresh, colors, dims, env, context)
+    if (barOpen) filterBar(view, !headerLayout(config, dims).showRefresh, colors, dims, env, context)
     when {
       view.scopedTotal == 0 -> item(WidgetMath.stableId("__allclear")) { AllClear(colors, dims) }
       filterEmpty -> item(WidgetMath.stableId("__filterempty")) {
@@ -362,7 +362,7 @@ private fun Header(
       }
       // With no subtitle the widget still has to say that what it shows may be out of date.
       if (state.snapshot.offline || config.showSubtitle && !dims.bp.short) {
-        val sub = if (state.ui.refreshing) {
+        val sub = if (state.ui.isRefreshing(System.currentTimeMillis())) {
           context.getString(R.string.w_refreshing)
         } else {
           listOfNotNull(
@@ -392,9 +392,8 @@ private fun Header(
     if (hl.showRefresh) {
       HeaderButton(
         R.drawable.ic_w_refresh, context.getString(R.string.w_cd_refresh),
-        if (state.ui.refreshing) colors.muted else colors.accent, hl.buttonDp, dims, env,
-        if (state.ui.refreshing) null else ({ actionRunCallback<RefreshAction>() }),
-      )
+        if (state.ui.isRefreshing(System.currentTimeMillis())) colors.muted else colors.accent, hl.buttonDp, dims, env,
+      ) { actionRunCallback<RefreshAction>() }
     }
     HeaderButton(R.drawable.ic_w_plus_circle, context.getString(R.string.w_cd_new_task), colors.accent, hl.buttonDp, dims, env) {
       actionStartActivity(Nav.newTaskIntent(context, env.appWidgetId))
@@ -414,9 +413,9 @@ private fun HeaderButton(
   sizeDp: Int,
   dims: Dims,
   env: WidgetEnv,
-  action: (() -> Action)?,
+  action: () -> Action,
 ) {
-  Box(modifier = GlanceModifier.size(sizeDp.dp).let { if (action != null) it.clickIf(env, action) else it }, contentAlignment = Alignment.Center) {
+  Box(modifier = GlanceModifier.size(sizeDp.dp).clickIf(env, action), contentAlignment = Alignment.Center) {
     Image(
       provider = ImageProvider(icon),
       contentDescription = description,
@@ -447,7 +446,6 @@ private class ChipSpec(val label: String, val argb: Long, val on: Boolean, val a
 
 private fun LazyListScope.filterBar(
   view: TaskListView,
-  refreshing: Boolean,
   showRefreshPill: Boolean,
   colors: WidgetColors,
   dims: Dims,
@@ -480,8 +478,7 @@ private fun LazyListScope.filterBar(
         ActionPill(
           R.drawable.ic_w_refresh, context.getString(R.string.w_refresh),
           colors, dims, env,
-          if (refreshing) null else ({ actionRunCallback<RefreshAction>() }),
-        )
+        ) { actionRunCallback<RefreshAction>() }
       }
       ActionPill(R.drawable.ic_w_settings, context.getString(R.string.w_settings), colors, dims, env) {
         actionStartActivity(Nav.configIntent(context, env.appWidgetId))
@@ -546,14 +543,14 @@ private fun ActionPill(
   colors: WidgetColors,
   dims: Dims,
   env: WidgetEnv,
-  action: (() -> Action)?,
+  action: () -> Action,
 ) {
   Box(GlanceModifier.padding(end = 6.dp)) {
     Row(
       modifier = GlanceModifier
         .background(ImageProvider(R.drawable.widget_chip_off), colorFilter = ColorFilter.tint(colors.accent))
         .padding(horizontal = 8.dp, vertical = 4.dp)
-        .let { if (action != null) it.clickIf(env, action) else it },
+        .clickIf(env, action),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Icon(icon, colors.accent, (13f * dims.scale).dp)

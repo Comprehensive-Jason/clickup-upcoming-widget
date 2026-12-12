@@ -41,4 +41,26 @@ class WidgetStateTest {
     val s = state(setOf("to do"), setOf("low")).let { it.copy(snapshot = it.snapshot.copy(loadState = LoadState.ERROR)) }
     assertFalse(s.openBarIfFilteredEmpty(0).ui.filterBarOpen)
   }
+
+  @Test fun refreshingWhileTheRefreshIsRecent() {
+    val ui = WidgetUiState(refreshStartedMs = 1_000)
+    assertTrue(ui.isRefreshing(1_000 + WidgetUiState.REFRESH_TIMEOUT_MS - 1))
+  }
+
+  @Test fun notRefreshingWhenNoneStarted() {
+    assertFalse(WidgetUiState().isRefreshing(5_000))
+  }
+
+  // A refresh whose worker was killed never clears its flag; it must not block the Refresh button forever.
+  @Test fun abandonedRefreshStopsCounting() {
+    val ui = WidgetUiState(refreshStartedMs = 1_000)
+    assertFalse(ui.isRefreshing(1_000 + WidgetUiState.REFRESH_TIMEOUT_MS))
+  }
+
+  // State saved by 0.7.0 and earlier carries "refreshing": true, which may be stuck: it must read as not refreshing.
+  @Test fun oldStuckFlagIsIgnored() {
+    val ui = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+      .decodeFromString(WidgetUiState.serializer(), """{"refreshing":true}""")
+    assertFalse(ui.isRefreshing(5_000))
+  }
 }

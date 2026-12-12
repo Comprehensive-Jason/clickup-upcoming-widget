@@ -100,13 +100,14 @@ class UndoAction : ActionCallback {
   }
 }
 
-/** Refresh button / error-state tap. */
+/** Refresh button / error-state tap. Ignored while a refresh is live; an abandoned one is replaced. */
 class RefreshAction : ActionCallback {
   override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+    val now = System.currentTimeMillis()
     var already = false
     WidgetStore.update(context, glanceId) { s ->
-      already = s.ui.refreshing
-      if (already) s else s.copy(ui = s.ui.copy(refreshing = true))
+      already = s.ui.isRefreshing(now)
+      if (already) s else s.copy(ui = s.ui.copy(refreshStartedMs = now))
     }
     if (already) return
     TasksWidget().update(context, glanceId)

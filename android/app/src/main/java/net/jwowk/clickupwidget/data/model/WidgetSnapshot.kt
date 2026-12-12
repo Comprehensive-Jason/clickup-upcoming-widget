@@ -52,9 +52,20 @@ data class WidgetUiState(
   /** Transient message (e.g. "Could not complete task — try again"); hidden after [toastUntilMs]. */
   val toast: String? = null,
   val toastUntilMs: Long = 0,
-  /** A manual refresh is in flight (header shows a spinner/"Refreshing…"). */
-  val refreshing: Boolean = false,
-)
+  /**
+   * When the manual refresh in flight started (0 = none). A time rather than a flag: a worker the system kills
+   * never clears it, so it has to expire by itself or the Refresh button would stay dead (0.7.0 bug).
+   */
+  val refreshStartedMs: Long = 0,
+) {
+  /** A manual refresh started less than [REFRESH_TIMEOUT_MS] ago (header shows "Refreshing…", taps are ignored). */
+  fun isRefreshing(nowMs: Long): Boolean = refreshStartedMs > 0 && nowMs - refreshStartedMs < REFRESH_TIMEOUT_MS
+
+  companion object {
+    /** Longer than any real fetch (30 s call timeout, a page or two); after this a refresh counts as abandoned. */
+    const val REFRESH_TIMEOUT_MS = 90_000L
+  }
+}
 
 /** Keys inside each widget's Glance `Preferences` state. */
 object WidgetStateKeys {

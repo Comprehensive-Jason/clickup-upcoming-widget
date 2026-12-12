@@ -50,14 +50,14 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
       val fresh = System.currentTimeMillis() - s.snapshot.fetchedAtMs < DEDUPE_MS
       if (s.snapshot.loadState == LoadState.READY && fresh && s.config?.let { sameSource(it, config) } == true) return
     }
-    WidgetStore.update(ctx, glanceId) { s -> s.copy(config = config, ui = if (manual) s.ui.copy(refreshing = true) else s.ui) }
+    WidgetStore.update(ctx, glanceId) { s -> s.copy(config = config, ui = if (manual) s.ui.copy(refreshStartedMs = System.currentTimeMillis()) else s.ui) }
     if (manual) TasksWidget().update(ctx, glanceId)
 
     val fetched: kotlin.Result<TaskFetch> = try {
       kotlin.Result.success(Graph.repository().fetchTasks(config))
     } catch (e: CancellationException) {
       withContext(NonCancellable) {
-        WidgetStore.updateAndRender(ctx, glanceId) { it.copy(ui = it.ui.copy(refreshing = false)) }
+        WidgetStore.updateAndRender(ctx, glanceId) { it.copy(ui = it.ui.copy(refreshStartedMs = 0)) }
       }
       throw e
     } catch (e: Exception) {
@@ -68,7 +68,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     WidgetStore.updateAndRender(ctx, glanceId) { s ->
       // The widget was re-pointed (list/workspace) while this fetch was in flight: its result is stale.
       if (s.config != null && !sameSource(s.config, config)) {
-        return@updateAndRender s.copy(ui = s.ui.copy(refreshing = false))
+        return@updateAndRender s.copy(ui = s.ui.copy(refreshStartedMs = 0))
       }
       val snapshot = fetched.fold(
         onSuccess = { f ->
@@ -83,7 +83,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         },
         onFailure = { e -> failedSnapshot(ctx, s.snapshot, e) },
       )
-      s.copy(snapshot = snapshot, ui = s.ui.copy(refreshing = false), committing = s.committing - stale)
+      s.copy(snapshot = snapshot, ui = s.ui.copy(refreshStartedMs = 0), committing = s.committing - stale)
         .openBarIfFilteredEmpty(now)
     }
   }
