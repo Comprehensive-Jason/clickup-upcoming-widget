@@ -19,6 +19,7 @@ Then:
 1. Open **ClickUp Upcoming** and paste your own ClickUp API token (in ClickUp: avatar, **Settings**, **Apps**, **API Token**).
 2. Tap **Add widget to home screen**.
 3. To change how it looks, tap **Upcoming** on the widget, then **Settings**. Background opacity, theme, text size, and what each task shows are all there.
+4. Optional: so the widget also refreshes on its own schedule while Battery Saver is on, set the app's battery usage to **Unrestricted** (long-press the app icon, **App info**, **Battery**). On Samsung phones, also check that it isn't listed under **Settings**, **Battery**, **Background usage limits**.
 
 The token is encrypted on your device and only sent to ClickUp. The app has no analytics.
 

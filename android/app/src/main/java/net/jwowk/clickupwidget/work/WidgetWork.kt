@@ -1,11 +1,13 @@
 package net.jwowk.clickupwidget.work
 
 import android.content.Context
+import android.os.Build
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
@@ -30,7 +32,15 @@ object WidgetWork {
 
   /**
    * One-time refresh of one widget (or all when null). Manual refreshes replace an in-flight one and
-   * flag "Refreshing…"; automatic ones keep an existing request. No network constraint, so it never hangs.
+   * flag "Refreshing…"; automatic ones keep an existing request. Automatic ones have no network constraint,
+   * so they never hang and an offline fetch marks the widget offline.
+   *
+   * Manual refreshes on Android 12+ are expedited and require network. A plain job from a background app gets
+   * no network under Battery Saver (and similar vendor power modes), so a Refresh tap used to do nothing until
+   * the app next came to the foreground. An expedited job that declares a network need is let through; past the
+   * system's quota it runs as a normal job. Offline, it waits for a connection (the button frees up after
+   * [net.jwowk.clickupwidget.data.model.WidgetUiState.REFRESH_TIMEOUT_MS]). Older Android would run expedited
+   * work as a foreground service with a notification, so manual refreshes stay plain there.
    */
   fun refresh(context: Context, appWidgetId: Int?, manual: Boolean, delayMs: Long = 0, dedupe: Boolean = false) {
     val req = OneTimeWorkRequestBuilder<RefreshWorker>()
@@ -39,6 +49,13 @@ object WidgetWork {
       )
       .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
       .apply { if (appWidgetId != null) addTag(widgetTag(appWidgetId)) }
+      .apply {
+        if (manual && delayMs == 0L && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+          setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+          // The system lifts the power-saving network block only for jobs that declare they need network.
+          setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+        }
+      }
       .build()
     val policy = if (manual || delayMs > 0) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
     WorkManager.getInstance(context).enqueueUniqueWork(refreshName(appWidgetId), policy, req)
