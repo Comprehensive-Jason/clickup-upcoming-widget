@@ -74,11 +74,33 @@ class WidgetMathTest {
     assertEquals(WidgetMath.Breakpoints(narrow = false, short = false), WidgetMath.breakpoints(250f, 200f))
   }
 
-  @Test fun textScaleClampsAndShrinksWhenNarrow() {
-    assertEquals(1f, WidgetMath.textScale(100, narrow = false), 0.001f)
-    assertEquals(1.4f, WidgetMath.textScale(200, narrow = false), 0.001f)
-    assertEquals(0.8f, WidgetMath.textScale(10, narrow = false), 0.001f)
-    assertTrue(WidgetMath.textScale(100, narrow = true) < 1f)
+  @Test fun textScaleClamps() {
+    assertEquals(1f, WidgetMath.textScale(100), 0.001f)
+    assertEquals(1.4f, WidgetMath.textScale(200), 0.001f)
+    assertEquals(0.8f, WidgetMath.textScale(10), 0.001f)
+  }
+
+  @Test fun headerExtrasGiveWayToTheTitleLogoFirst() {
+    assertEquals(true to true, WidgetMath.headerExtras(200f, 100f, 40f, 48f))
+    assertEquals(false to true, WidgetMath.headerExtras(160f, 100f, 40f, 48f))
+    assertEquals(false to false, WidgetMath.headerExtras(120f, 100f, 40f, 48f))
+    // A title that can't fit anyway still leaves nothing else in its way.
+    assertEquals(false to false, WidgetMath.headerExtras(50f, 100f, 40f, 48f))
+    assertEquals(true to false, WidgetMath.headerExtras(150f, 100f, 40f, null))
+  }
+
+  @Test fun fitPartsKeepsEverythingThatFits() {
+    assertEquals(listOf(0, 1, 2), WidgetMath.fitParts(listOf(10f, 20f, 30f), listOf(2, 0, 1), 60f))
+  }
+
+  @Test fun fitPartsDropsTheLeastImportantFirst() {
+    // Room for two: the lowest ranks win, and come back in line order.
+    assertEquals(listOf(1, 2), WidgetMath.fitParts(listOf(30f, 30f, 30f), listOf(2, 0, 1), 60f))
+  }
+
+  @Test fun fitPartsLetsASmallerPartUseRoomABiggerOneCouldNot() {
+    assertEquals(listOf(0, 2), WidgetMath.fitParts(listOf(30f, 50f, 20f), listOf(0, 1, 2), 55f))
+    assertEquals(emptyList<Int>(), WidgetMath.fitParts(listOf(30f), listOf(0), 29f))
   }
 
   @Test fun stableIdIsDeterministicAndNonNegative() {

@@ -2,7 +2,7 @@ package net.jwowk.clickupwidget.widget
 
 /** Pure sizing/layout helpers for the widget (no Android or Glance types; unit-tested on the JVM). */
 internal object WidgetMath {
-  /** Below this width (dp) the list name is hidden and text shrinks slightly. */
+  /** Below this width (dp) rows drop the description preview. */
   const val NARROW_DP = 200f
   /** Below this height (dp) the subtitle is hidden. */
   const val SHORT_DP = 140f
@@ -19,15 +19,25 @@ internal object WidgetMath {
   fun breakpoints(widthDp: Float, heightDp: Float): Breakpoints =
     Breakpoints(narrow = widthDp < NARROW_DP, short = heightDp < SHORT_DP)
 
-  /** Multiplier for the base text sizes: config.textScale (80..140 %), ~8 % smaller when narrow. */
-  fun textScale(textScalePercent: Int, narrow: Boolean): Float =
-    textScalePercent.coerceIn(80, 140) / 100f * (if (narrow) 0.92f else 1f)
+  /** Multiplier for the base text sizes: config.textScale (80..140 %). The same at every width, as in Todoist. */
+  fun textScale(textScalePercent: Int): Float = textScalePercent.coerceIn(80, 140) / 100f
+
+  /**
+   * Which parts of a line fit in [roomDp]: those with the lowest [ranks] first, each whole or not at all, so a
+   * part that doesn't fit leaves its room to smaller ones. Returns indexes into [widths], in line order.
+   */
+  fun fitParts(widths: List<Float>, ranks: List<Int>, roomDp: Float): List<Int> {
+    var room = roomDp
+    return widths.indices.sortedBy { ranks[it] }
+      .filter { i -> (widths[i] <= room).also { fits -> if (fits) room -= widths[i] } }
+      .sorted()
+  }
 
   /** Background opacity 0..100 rounded to the nearest 10 (matches the shipped `w_bg_NN` colors). */
   fun quantizeOpacity(opacity: Int): Int = (opacity.coerceIn(0, 100) + 5) / 10 * 10
 
   /** Which header parts fit; the title (with chevron and filter dot) always keeps its room. */
-  data class HeaderLayout(val showTasksWord: Boolean, val showCount: Boolean, val showRefresh: Boolean, val buttonDp: Int)
+  data class HeaderLayout(val showTasksWord: Boolean, val showCount: Boolean, val showRefresh: Boolean, val buttonDp: Int, val showLogo: Boolean = true)
 
   /**
    * Decides the header parts from [contentWidthDp] (thresholds grow with [textScale] above 1): the "tasks" word
@@ -43,6 +53,19 @@ internal object WidgetMath {
       showRefresh = contentWidthDp >= 160f * k,
       buttonDp = if (compact) 32 else 48,
     )
+  }
+
+  /**
+   * Whether the logo and Refresh keep their places in a header with [roomDp] for them and the title: they give
+   * way, the logo first, until the title has [titleDp]. [refreshDp] is null when Refresh is already left out.
+   */
+  fun headerExtras(roomDp: Float, titleDp: Float, logoDp: Float, refreshDp: Float?): Pair<Boolean, Boolean> {
+    var logo = true
+    var refresh = refreshDp != null
+    fun fits() = titleDp + (if (logo) logoDp else 0f) + (if (refresh) refreshDp!! else 0f) <= roomDp
+    if (!fits()) logo = false
+    if (!fits()) refresh = false
+    return logo to refresh
   }
 
   /** Estimated rendered width of a filter chip in dp. */
