@@ -8,6 +8,7 @@ A fork of [joshuawowk/icue-widget-clickup](https://github.com/joshuawowk/icue-wi
 - **Looks like Todoist's Upcoming widget:** a two-line row with ClickUp's status circle (dashed, half filled, or checked) in the priority color, then the subtask count (done/all), the date, a description icon, ClickUp's status badge, and tags, with the list at the right. The status, subtask, and list icons are ClickUp's own, from its web app; a list icon takes the list's ClickUp color, or gray if it has none. Colors are in `style/Palettes.kt` (`TodoistDark`, `TodoistLight`); sizes and spacing are in `Dims` and `Gaps` in `widget/WidgetContent.kt`. Subtasks are included.
 - **Read-only by default:** tapping the ring to complete a task is a widget setting, off.
 - **Resizes like Todoist's widget:** text and spacing stay the same at any size. On a narrow widget each row's second line keeps the date first, then the status, subtasks, and description icon, each whole or left out, and the list name takes what room is left. In the header, the logo and then Refresh step aside so the title fits; Refresh is still in the filter bar. Logic: `planLine` in `widget/WidgetContent.kt` and `fitParts` and `headerExtras` in `widget/WidgetMath.kt`.
+- **Rows line up with Todoist's widget at any screen density:** every row is a 48 dp box around the circle, with room above it and twice that below, and each divider sits over its row's bottom edge, as in Todoist. Paddings are worked out in whole pixels the way Todoist's code rounds them, so a ClickUp and a Todoist widget side by side stay level all the way down, on a phone or a tablet. Row density maps to Todoist's widget sizes: Compact = Small (no room), Comfortable = Normal (2 dp), Spacious = Large (4 dp). Logic: `rowInsets`, `sectionInsets`, `overdueInsets`, and `headerInsets` in `widget/WidgetMath.kt`.
 - Dates follow Todoist's format ("Nov 28"). When a refresh fails, the header says "offline" and when it last updated.
 
 Build with `./gradlew testDebugUnitTest assembleRelease` (JDK 21). `release.jks` and `keystore.properties` sign releases; both are ignored by git. Without that same key, a new build can't update the installed app, only replace it after an uninstall.
@@ -65,7 +66,7 @@ ClickUp API with your personal token — no companion service.
     not Pixel-only — any Android 12+ phone with dynamic color works, though OEM palettes vary)
   - **ClickUp dark / light / follow dark mode** — the iCUE look
   - **Custom** text / accent / background colors
-  - Background opacity, text size (80–140 %), row density, optional background
+  - Background opacity, text size (80–140 %), row density (Compact, Comfortable, or Spacious, as Todoist's Small, Normal, and Large), optional background
     image with blur (shown below the header),
     and toggles for subtitle, count, list names, requester, due chips, priority, tags and stars
 - **Refresh** every 15 / 30 / 60 / 120 min (Android's background minimum is 15 min) and on demand
