@@ -97,7 +97,7 @@ private class PaintMeasure(private val fontScale: Float) : WidgetMath.TextMeasur
 }
 
 /** Per-composition sizing derived from config + LocalSize (+ the system font scale, for text measurement). */
-private class Dims(config: WidgetConfig, widthDp: Float, heightDp: Float, fontScale: Float) {
+private class Dims(config: WidgetConfig, widthDp: Float, heightDp: Float, private val fontScale: Float, private val density: Float) {
   val bp = WidgetMath.breakpoints(widthDp, heightDp)
   val scale = WidgetMath.textScale(config.textScale)
   // Sizes and insets here and in [Gaps] are Todoist's own, read from its app (version 12364). Fractions allow
@@ -111,11 +111,37 @@ private class Dims(config: WidgetConfig, widthDp: Float, heightDp: Float, fontSc
   val badge = 10f * scale
   val icon = (14f * scale).dp
   val ring = (18f * scale).dp
-  /** The circle's box. It sets the row's height as long as the text is no taller, so rows match at any font size. */
+  /** The circle's box, Todoist's at every spacing. It sets the row's height unless the text is taller. */
   val ringWidth = 48.dp
-  val ringHeight = (24 + 2 * config.density.rowPaddingDp).dp
-  /** Keeps text that is taller than [ringHeight] off the dividers. */
-  val textPad = (config.density.rowPaddingDp / 3f).dp
+  val ringHeight = 48.dp
+  // The header, headings, and rows are set in whole pixels, as Todoist's are, so they line up with its widget at
+  // any screen density instead of drifting a pixel or two per row.
+  /** A padding Glance draws as exactly [n] pixels. */
+  private fun px(n: Int) = WidgetMath.paddingDp(n, density).dp
+  private val rowInsets = WidgetMath.rowInsets(density, config.density.rowPadDp)
+  val rowTop = px(rowInsets.top)
+  val rowBottom = px(rowInsets.bottom)
+  private val sectionInsets = WidgetMath.sectionInsets(density)
+  val sectionTop = px(sectionInsets.top)
+  val sectionBottom = px(sectionInsets.bottom)
+  // Todoist's Overdue title sits on the baseline of its 12 sp Reschedule button, so where it lands depends on the font.
+  private val overdueInsets = WidgetMath.overdueInsets(density, fontLine(section, bold = true), fontLine(12f * scale, bold = true))
+  val overdueTop = px(overdueInsets.top)
+  val overdueBottom = px(overdueInsets.bottom)
+
+  /** Room above and below the header's buttons, at [buttonDp] tall. */
+  fun headerPad(buttonDp: Int): Pair<Dp, Dp> =
+    if (buttonDp != 48) 0.6.dp to 0.6.dp else WidgetMath.headerInsets(density, 48f).let { px(it.top) to px(it.bottom) }
+
+  /** One line of [sp] text in the platform font, in pixels, as a TextView with font padding sizes it. */
+  private fun fontLine(sp: Float, bold: Boolean): WidgetMath.LinePx {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+      textSize = sp * fontScale * density
+    }
+    val metrics = paint.fontMetricsInt
+    return WidgetMath.LinePx(above = -metrics.top, below = metrics.bottom)
+  }
   val pad = 12.dp
   val rowEnd = 12.2.dp
   val width = widthDp
@@ -168,7 +194,8 @@ internal fun WidgetRoot(state: WidgetState, env: WidgetEnv) {
   val config = state.configOrDefault
   val colors = widgetColors(config)
   val size = LocalSize.current
-  val dims = Dims(config, size.width.value, size.height.value, LocalContext.current.resources.configuration.fontScale)
+  val resources = LocalContext.current.resources
+  val dims = Dims(config, size.width.value, size.height.value, resources.configuration.fontScale, resources.displayMetrics.density)
   val corner = if (Build.VERSION.SDK_INT >= 31) {
     GlanceModifier.cornerRadius(android.R.dimen.system_app_widget_background_radius)
   } else {
@@ -284,6 +311,15 @@ private fun Divider(colors: WidgetColors) {
   Box(GlanceModifier.fillMaxWidth().height(1.dp).background(colors.divider)) {}
 }
 
+/** [content] with a divider drawn over its bottom edge, as Todoist draws its rows' dividers: it takes no room. */
+@Composable
+private fun DividedBelow(colors: WidgetColors, content: @Composable () -> Unit) {
+  Box(modifier = GlanceModifier.fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
+    content()
+    Divider(colors)
+  }
+}
+
 @Composable
 private fun ColumnScope.TaskList(
   state: WidgetState,
@@ -352,7 +388,8 @@ private fun Header(
 ) {
   val context = LocalContext.current
   val hl = headerLayout(config, dims, view)
-  Row(modifier = GlanceModifier.fillMaxWidth().padding(end = 2.2.dp, top = 0.6.dp, bottom = 0.6.dp), verticalAlignment = Alignment.CenterVertically) {
+  val (padTop, padBottom) = dims.headerPad(hl.buttonDp)
+  Row(modifier = GlanceModifier.fillMaxWidth().padding(end = 2.2.dp, top = padTop, bottom = padBottom), verticalAlignment = Alignment.CenterVertically) {
     if (hl.showLogo) {
       Box(
         modifier = GlanceModifier.height(hl.buttonDp.dp).padding(start = 15.5.dp, end = 4.dp).clickIf(env) { actionStartActivity(Nav.clickUpHomeIntent(context)) },
@@ -604,14 +641,13 @@ private fun SectionHeading(section: UpcomingSection, colors: WidgetColors, dims:
   // Todoist's Overdue heading is taller than its day headings, to fit a Reschedule button. Ours has no
   // button, but keeps the height so the rows below line up.
   val overdue = section.due == DueClass.OVERDUE
-  Column(modifier = GlanceModifier.fillMaxWidth()) {
+  DividedBelow(colors) {
     Text(
       section.title,
-      modifier = GlanceModifier.fillMaxWidth().padding(start = dims.pad, end = dims.pad, top = if (overdue) 14.2.dp else 8.dp, bottom = if (overdue) 14.45.dp else 7.dp),
+      modifier = GlanceModifier.fillMaxWidth().padding(start = dims.pad, end = dims.pad, top = if (overdue) dims.overdueTop else dims.sectionTop, bottom = if (overdue) dims.overdueBottom else dims.sectionBottom),
       style = style(colors.text, dims.section, bold = true),
       maxLines = 1,
     )
-    Divider(colors)
   }
 }
 
@@ -628,9 +664,9 @@ private fun TaskRowView(
 ) {
   val context = LocalContext.current
   val task = row.task
-  Column(modifier = GlanceModifier.fillMaxWidth()) {
+  DividedBelow(colors) {
     Row(
-      modifier = GlanceModifier.fillMaxWidth().padding(end = dims.rowEnd, top = 2.2.dp, bottom = 3.2.dp)
+      modifier = GlanceModifier.fillMaxWidth().padding(end = dims.rowEnd, top = dims.rowTop, bottom = dims.rowBottom)
         .clickIf(env) {
           actionStartActivity(
             when (config.tapAction) {
@@ -642,7 +678,8 @@ private fun TaskRowView(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Ring(task, inFlight, config, colors, dims, env)
-      Column(modifier = GlanceModifier.defaultWeight().padding(vertical = dims.textPad)) {
+      // No room above or below, as in Todoist: a text column taller than the circle's box sets the row's height.
+      Column(modifier = GlanceModifier.defaultWeight()) {
         Text(
           task.name,
           style = style(if (inFlight) colors.muted else colors.text, dims.task, strike = inFlight),
@@ -674,7 +711,6 @@ private fun TaskRowView(
         }
       }
     }
-    Divider(colors)
   }
 }
 

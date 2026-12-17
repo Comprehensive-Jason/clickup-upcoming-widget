@@ -33,6 +33,83 @@ internal object WidgetMath {
       .sorted()
   }
 
+  /**
+   * Pixels for a fixed size of [dp], rounded as Android rounds it: to the nearest pixel, and at least 1 unless
+   * [dp] is 0. Todoist's widget gets its sizes this way (Resources.getDimensionPixelSize), and so do the fixed
+   * widths and heights Glance sets.
+   */
+  fun sizePx(dp: Float, density: Float): Int {
+    val px = (dp * density + 0.5f).toInt()
+    return if (px == 0 && dp != 0f) 1 else px
+  }
+
+  /**
+   * A padding in dp that Glance draws as exactly [px] pixels. Glance cuts dp × density down to a whole pixel,
+   * so fractional paddings tuned at one screen density come out a pixel off at another; aiming at the middle
+   * of the pixel lands on it at every density.
+   */
+  fun paddingDp(px: Int, density: Float): Float = (px + 0.5f) / density
+
+  /** Room above and below a task row's circle box, or a heading's title, in pixels. */
+  data class Insets(val top: Int, val bottom: Int)
+
+  /**
+   * Todoist's task row: [padDp] above the 48 dp circle box and twice that below, rounded to whole pixels before
+   * the doubling. Its sizes Small, Normal and Large use 0, 2 and 4 dp. The divider is drawn over the bottom edge.
+   */
+  fun rowInsets(density: Float, padDp: Float): Insets {
+    val pad = sizePx(padDp, density)
+    return Insets(top = pad, bottom = 2 * pad)
+  }
+
+  /** Todoist's day heading: [SECTION_PAD_DP] above and below its title, the divider drawn over the bottom edge. */
+  fun sectionInsets(density: Float): Insets {
+    val pad = sizePx(SECTION_PAD_DP, density)
+    return Insets(top = pad, bottom = pad)
+  }
+
+  /** One line of text as a TextView with font padding lays it out: pixels above and below the baseline. */
+  data class LinePx(val above: Int, val below: Int) {
+    val height get() = above + below
+  }
+
+  /**
+   * Todoist's Overdue heading. Its title has [SECTION_PAD_DP] above and below, and its Reschedule button
+   * ([button], with [BUTTON_PAD_DP] above and below) sits on the title's baseline. The button is taller than the
+   * heading, so the heading takes the button's bottom as its own, and its gravity then centers the title and button
+   * together, moving the title down. Returns the room above and below the title; the divider is drawn over the bottom edge.
+   */
+  fun overdueInsets(density: Float, title: LinePx, button: LinePx): Insets {
+    val pad = sizePx(SECTION_PAD_DP, density)
+    val buttonPad = sizePx(BUTTON_PAD_DP, density)
+    val titleBottom = 2 * pad + title.height
+    val buttonTop = pad + title.above - (buttonPad + button.above)
+    val buttonBottom = buttonTop + 2 * buttonPad + button.height
+    val height = maxOf(titleBottom, buttonBottom)
+    val top = minOf(0, buttonTop)
+    val content = height - top
+    // Where Gravity.apply puts the content's top, with Android's integer division, less where it was.
+    val shift = (height - content) / 2 - top
+    val textTop = shift + pad
+    return Insets(top = textTop, bottom = height - textTop - title.height)
+  }
+
+  /**
+   * Room above and below the header's 48 dp buttons that makes the header as tall as Todoist's: its tallest icon,
+   * the 25 dp "+", with [HEADER_ICON_PAD_DP] above and below, each rounded to whole pixels on its own.
+   */
+  fun headerInsets(density: Float, buttonDp: Float): Insets {
+    val extra = (sizePx(25f, density) + 2 * sizePx(HEADER_ICON_PAD_DP, density) - sizePx(buttonDp, density)).coerceAtLeast(0)
+    return Insets(top = extra / 2, bottom = extra - extra / 2)
+  }
+
+  /** Todoist's appwidget_section_padding_vertical. */
+  const val SECTION_PAD_DP = 8f
+  /** Todoist's appwidget_section_button_padding_vertical, above and below Reschedule. */
+  const val BUTTON_PAD_DP = 22f
+  /** Todoist's appwidget_toolbar_icon_padding_vertical. */
+  const val HEADER_ICON_PAD_DP = 12f
+
   /** Background opacity 0..100 rounded to the nearest 10 (matches the shipped `w_bg_NN` colors). */
   fun quantizeOpacity(opacity: Int): Int = (opacity.coerceIn(0, 100) + 5) / 10 * 10
 

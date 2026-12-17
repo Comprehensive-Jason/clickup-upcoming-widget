@@ -47,12 +47,15 @@ enum class ThemeMode(val label: String) {
   CUSTOM("Custom colors"),
 }
 
-/** Row spacing: room above and below a 24 dp circle. Comfortable matches Todoist. */
+/**
+ * Row spacing, as Todoist's widget sizes Small, Normal and Large set it: every row is a 48 dp box around the
+ * circle, with [rowPadDp] above it and twice that below.
+ */
 @Serializable
-enum class Density(val label: String, val rowPaddingDp: Int) {
-  COMPACT("Compact", 5),
-  COMFORTABLE("Comfortable", 12),
-  SPACIOUS("Spacious", 16),
+enum class Density(val label: String, val rowPadDp: Float) {
+  COMPACT("Compact", 0f),
+  COMFORTABLE("Comfortable", 2f),
+  SPACIOUS("Spacious", 4f),
 }
 
 /**

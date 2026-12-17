@@ -20,8 +20,8 @@ android {
         applicationId = "io.github.comprehensivejason.clickupwidget"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.7.5"
+        versionCode = 13
+        versionName = "0.7.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

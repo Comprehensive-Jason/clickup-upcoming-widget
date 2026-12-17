@@ -116,6 +116,58 @@ class WidgetMathTest {
     assertFalse(WidgetMath.ellipsize("abcdefghij", 5).length > 5)
   }
 
+  /** Every density Android ships plus the in-between ones "Screen zoom" and `wm density` give. */
+  private val densities = (60..320).map { it / 80f }
+
+  @Test fun paddingLandsOnTheExactPixelAtEveryDensity() {
+    // Glance turns a padding into pixels by cutting dp × density down to a whole number.
+    for (d in densities) for (px in 0..60) {
+      assertEquals("px $px at density $d", px, (WidgetMath.paddingDp(px, d) * d).toInt())
+    }
+  }
+
+  @Test fun taskRowsAreAsTallAsTodoistsAtEveryDensityAndSpacing() {
+    // Todoist's sizes Small, Normal and Large: p above a 48 dp box and 2p below, p rounded first.
+    for (padDp in listOf(0f, 2f, 4f)) for (d in densities) {
+      val ours = WidgetMath.rowInsets(d, padDp).let { it.top + WidgetMath.sizePx(48f, d) + it.bottom }
+      val p = Math.round(padDp * d)
+      assertEquals("$padDp dp at density $d", p + Math.round(48f * d) + 2 * p, ours)
+    }
+    // Jason's phone (600 dpi) and tablet (280 dpi), measured from screenshots of Todoist's widget.
+    assertEquals(204, WidgetMath.rowInsets(3.75f, 2f).let { it.top + 180 + it.bottom })
+    assertEquals(96, WidgetMath.rowInsets(1.75f, 2f).let { it.top + 84 + it.bottom })
+  }
+
+  @Test fun dayHeadingsMatchTodoistsAtEveryDensity() {
+    for (d in densities) {
+      val ours = WidgetMath.sectionInsets(d).let { it.top + it.bottom }
+      assertEquals("density $d", 2 * Math.round(8f * d), ours)
+    }
+  }
+
+  @Test fun overdueHeadingMatchesWhatWasMeasuredOnThePhone() {
+    // Roboto at 600 dpi, font scale 0.9: the 14 sp title and the 12 sp Reschedule label.
+    val title = WidgetMath.LinePx(above = 50, below = 13)
+    val button = WidgetMath.LinePx(above = 43, below = 11)
+    // 53 px above the title and 58 below it, divider included, as measured on Jason's phone.
+    assertEquals(WidgetMath.Insets(53, 58), WidgetMath.overdueInsets(3.75f, title, button))
+  }
+
+  @Test fun overdueHeadingAt280dpi() {
+    // Roboto at 280 dpi, font scale 1: Todoist's title comes 25 px down a heading 85 px tall.
+    val insets = WidgetMath.overdueInsets(1.75f, WidgetMath.LinePx(26, 7), WidgetMath.LinePx(23, 6))
+    assertEquals(WidgetMath.Insets(25, 27), insets)
+    assertEquals(85, insets.top + 33 + insets.bottom)
+  }
+
+  @Test fun headerIsAsTallAsTodoistsAtEveryDensity() {
+    for (d in densities) {
+      val insets = WidgetMath.headerInsets(d, 48f)
+      assertEquals("density $d", Math.round(25f * d) + 2 * Math.round(12f * d), insets.top + Math.round(48f * d) + insets.bottom)
+    }
+    assertEquals(WidgetMath.Insets(2, 2), WidgetMath.headerInsets(3.75f, 48f))
+  }
+
   @Test fun sampleSizeKeepsLongEdgeUnderLimit() {
     assertEquals(1, WidgetMath.sampleSize(720, 400, 720))
     assertEquals(2, WidgetMath.sampleSize(1440, 900, 720))
