@@ -64,6 +64,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import net.jwowk.clickupwidget.data.model.LoadState
+import net.jwowk.clickupwidget.data.model.Priority
 import net.jwowk.clickupwidget.data.model.TaskItem
 import net.jwowk.clickupwidget.style.Palettes
 import net.jwowk.clickupwidget.data.model.WidgetConfig
@@ -99,7 +100,8 @@ private class PaintMeasure(private val fontScale: Float) : WidgetMath.TextMeasur
 private class Dims(config: WidgetConfig, widthDp: Float, heightDp: Float, fontScale: Float) {
   val bp = WidgetMath.breakpoints(widthDp, heightDp)
   val scale = WidgetMath.textScale(config.textScale, bp.narrow)
-  // Sizes and insets here and in [Gaps] are measured off Todoist's widget, on the same phone at the same width.
+  // Sizes and insets here and in [Gaps] are Todoist's own, read from its app (version 12364). Fractions allow
+  // for Glance rounding down to whole pixels where Todoist rounds to the nearest.
   val title = 16f * scale
   val count = 24f * scale
   val task = 14f * scale
@@ -107,35 +109,34 @@ private class Dims(config: WidgetConfig, widthDp: Float, heightDp: Float, fontSc
   val meta = 12f * scale
   val chip = 11f * scale
   val badge = 10f * scale
-  val icon = (13f * scale).dp
+  val icon = (14f * scale).dp
   val ring = (18f * scale).dp
-  val rowTop = (config.density.rowPaddingDp - 0.75f).dp
-  val rowBottom = (config.density.rowPaddingDp + 0.8f).dp
+  /** The circle's box. It sets the row's height as long as the text is no taller, so rows match at any font size. */
+  val ringWidth = if (bp.narrow) 40.dp else 48.dp
+  val ringHeight = (24 + 2 * config.density.rowPaddingDp).dp
+  /** Keeps text that is taller than [ringHeight] off the dividers. */
+  val textPad = (config.density.rowPaddingDp / 3f).dp
   val pad = if (bp.narrow) 10.dp else 12.dp
-  val ringStart = if (bp.narrow) 12.5.dp else 15.1.dp
-  val ringGap = if (bp.narrow) 10.5.dp else 15.1.dp
-  val rowEnd = if (bp.narrow) 10.dp else 12.8.dp
+  val rowEnd = if (bp.narrow) 10.dp else 12.2.dp
   val contentWidth = widthDp - 2 * pad.value
   val showListName = config.showListName && !bp.narrow
   val showRequester = config.showRequester && !bp.narrow
   val showSnippet = config.showSnippet && !bp.narrow
   /** Estimated width of a row's text, right of the ring. */
-  val textWidth = widthDp - ringStart.value - ring.value - ringGap.value - rowEnd.value
+  val textWidth = widthDp - ringWidth.value - rowEnd.value
   val measure: WidgetMath.TextMeasure = PaintMeasure(fontScale)
 }
 
 /** Spaces within a task row's second line, in dp. [fixedDetails] adds up the same ones. */
 private object Gaps {
-  /** The line starts slightly right of the task name, and slightly below it. */
-  const val START = 0.55f
-  const val TOP = 0.3f
   /** Between an icon and its own text. */
-  const val ICON_TEXT = 2.75f
-  const val AFTER_TEXT = 5.4f
-  const val AFTER_ICON = 3.5f
+  const val ICON_TEXT = 2.2f
+  /** 4 dp, and the letter spacing Todoist leaves after its last letter. Glance has none. */
+  const val AFTER_TEXT = 4.5f
+  const val AFTER_ICON = 2.2f
   const val AFTER_LABEL = 7f
-  const val BEFORE_LIST = 8f
-  const val LIST_ICON = 2.5f
+  const val BEFORE_LIST = 6f
+  const val LIST_ICON = 2.2f
 }
 
 private fun GlanceModifier.clickIf(env: WidgetEnv, action: () -> Action): GlanceModifier =
@@ -184,14 +185,15 @@ internal fun WidgetRoot(state: WidgetState, env: WidgetEnv) {
         contentScale = ContentScale.Crop,
       )
     }
-    val content = GlanceModifier.fillMaxSize().let { if (bitmap == null) it.background(colors.background) else it }
-    Column(modifier = content) {
+    // With tasks showing, the header and the list each have their own background.
+    val ready = state.snapshot.loadState == LoadState.READY
+    Column(modifier = GlanceModifier.fillMaxSize().let { if (bitmap == null && !ready) it.background(colors.background) else it }) {
       val padded = GlanceModifier.fillMaxSize().padding(dims.pad)
       when (state.snapshot.loadState) {
         LoadState.LOADING -> Column(padded) { Loading(colors, dims) }
         LoadState.SETUP -> Column(padded) { Setup(colors, dims, env) }
         LoadState.ERROR -> Column(padded) { ErrorState(state, colors, dims, env) }
-        LoadState.READY -> Ready(state, config, colors, dims, env)
+        LoadState.READY -> Ready(state, config, colors, dims, env, overImage = bitmap != null)
       }
     }
     ToastBar(state, colors, dims, env)
@@ -257,15 +259,16 @@ private fun ErrorState(state: WidgetState, colors: WidgetColors, dims: Dims, env
 }
 
 @Composable
-private fun ColumnScope.Ready(state: WidgetState, config: WidgetConfig, colors: WidgetColors, dims: Dims, env: WidgetEnv) {
+private fun ColumnScope.Ready(state: WidgetState, config: WidgetConfig, colors: WidgetColors, dims: Dims, env: WidgetEnv, overImage: Boolean) {
   val now = System.currentTimeMillis()
   val view = state.view(now)
   val barOpen = state.ui.filterBarOpen
   // Full width: the widget's rounded corners clip it.
-  Column(modifier = GlanceModifier.fillMaxWidth().background(colors.headerBackground)) {
+  val showBand = !overImage || config.backgroundOpacity >= 100
+  Column(modifier = GlanceModifier.fillMaxWidth().let { if (showBand) it.background(colors.headerBackground) else it }) {
     Header(state, config, view, barOpen, colors, dims, env)
   }
-  Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+  Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight().let { if (overImage) it else it.background(colors.background) }) {
     if (view.scopedTotal == 0 && !barOpen) {
       Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) { AllClear(colors, dims) }
     } else {
@@ -348,7 +351,7 @@ private fun Header(
 ) {
   val context = LocalContext.current
   val hl = headerLayout(config, dims)
-  Row(modifier = GlanceModifier.fillMaxWidth().padding(end = 2.25.dp, top = 0.3.dp, bottom = 1.1.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(modifier = GlanceModifier.fillMaxWidth().padding(end = 2.2.dp, top = 0.6.dp, bottom = 0.6.dp), verticalAlignment = Alignment.CenterVertically) {
     if (!dims.bp.narrow) {
       Box(
         modifier = GlanceModifier.height(hl.buttonDp.dp).padding(start = 15.5.dp, end = 4.dp).clickIf(env) { actionStartActivity(Nav.clickUpHomeIntent(context)) },
@@ -369,8 +372,9 @@ private fun Header(
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(config.title.ifBlank { "My Tasks" }, style = style(colors.accent, dims.title, bold = true), maxLines = 1)
-        Spacer(GlanceModifier.width(4.dp))
-        Icon(if (barOpen) R.drawable.ic_w_chevron_up else R.drawable.ic_w_chevron_down, colors.accent, (18f * dims.scale).dp)
+        // Stands in for the title's letter spacing in Todoist, so the arrow lines up.
+        Spacer(GlanceModifier.width(1.dp))
+        Icon(if (barOpen) R.drawable.ic_w_chevron_up else R.drawable.ic_w_chevron_down, colors.accent, (24f * dims.scale).dp)
         if (view.anyConstrained) {
           Spacer(GlanceModifier.width(3.dp))
           Icon(R.drawable.ic_w_dot, colors.accent, 7.dp)
@@ -585,7 +589,7 @@ private fun SectionHeading(section: UpcomingSection, colors: WidgetColors, dims:
   Column(modifier = GlanceModifier.fillMaxWidth()) {
     Text(
       section.title,
-      modifier = GlanceModifier.fillMaxWidth().padding(start = dims.pad, end = dims.pad, top = if (overdue) 14.2.dp else 8.dp, bottom = if (overdue) 14.2.dp else 7.dp),
+      modifier = GlanceModifier.fillMaxWidth().padding(start = dims.pad, end = dims.pad, top = if (overdue) 14.2.dp else 8.dp, bottom = if (overdue) 14.45.dp else 7.dp),
       style = style(colors.text, dims.section, bold = true),
       maxLines = 1,
     )
@@ -608,7 +612,7 @@ private fun TaskRowView(
   val task = row.task
   Column(modifier = GlanceModifier.fillMaxWidth()) {
     Row(
-      modifier = GlanceModifier.fillMaxWidth().padding(start = dims.ringStart, end = dims.rowEnd, top = dims.rowTop, bottom = dims.rowBottom)
+      modifier = GlanceModifier.fillMaxWidth().padding(end = dims.rowEnd, top = 2.2.dp, bottom = 3.2.dp)
         .clickIf(env) {
           actionStartActivity(
             when (config.tapAction) {
@@ -620,7 +624,7 @@ private fun TaskRowView(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Ring(task, inFlight, config, colors, dims, env)
-      Column(modifier = GlanceModifier.defaultWeight()) {
+      Column(modifier = GlanceModifier.defaultWeight().padding(vertical = dims.textPad)) {
         Text(
           task.name,
           style = style(if (inFlight) colors.muted else colors.text, dims.task, strike = inFlight),
@@ -629,7 +633,7 @@ private fun TaskRowView(
         if (dims.showSnippet && task.snippet.isNotEmpty()) {
           Text(task.snippet, style = style(colors.muted, dims.meta), maxLines = 1)
         }
-        Row(modifier = GlanceModifier.fillMaxWidth().padding(start = Gaps.START.dp, top = Gaps.TOP.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
           val showList = dims.showListName && task.listName.isNotBlank()
           // The list name takes the room the details leave and shortens itself: the phone's font can be wider
           // than measured, and then the name should give way, not the status. Only when the details alone
@@ -663,7 +667,7 @@ private fun TaskRowView(
 @Composable
 private fun Ring(task: TaskItem, inFlight: Boolean, config: WidgetConfig, colors: WidgetColors, dims: Dims, env: WidgetEnv) {
   val context = LocalContext.current
-  val priority = colors.ring(task.priority).takeIf { config.showPriority }
+  val priority = task.priority.takeIf { config.showPriority } ?: Priority.NONE
   val complete = GlanceModifier.clickIf(env) {
     actionRunCallback<CompleteTaskAction>(
       actionParametersOf(
@@ -672,24 +676,27 @@ private fun Ring(task: TaskItem, inFlight: Boolean, config: WidgetConfig, colors
       ),
     )
   }
-  Box(modifier = GlanceModifier.padding(end = dims.ringGap, top = 1.4.dp).then(if (config.showCheckCircle) complete else GlanceModifier)) {
+  Box(
+    modifier = GlanceModifier.size(dims.ringWidth, dims.ringHeight).then(if (config.showCheckCircle) complete else GlanceModifier),
+    contentAlignment = Alignment.Center,
+  ) {
     Image(
       provider = ImageProvider(
         if (inFlight) R.drawable.ic_w_status_done else statusIcon(task),
       ),
       contentDescription = when {
         config.showCheckCircle -> context.getString(if (inFlight) R.string.w_cd_completing else R.string.w_cd_complete)
-        priority != null -> task.priority.label
+        priority != Priority.NONE -> priority.label
         else -> null
       },
       modifier = GlanceModifier.size(dims.ring),
-      colorFilter = ColorFilter.tint(priority ?: colors.muted),
+      colorFilter = ColorFilter.tint(colors.ring(priority)),
     )
   }
 }
 
 /** Width of a row's second line, less the list icon. */
-private fun metaLine(dims: Dims) = dims.textWidth - dims.icon.value - Gaps.START - Gaps.BEFORE_LIST - Gaps.LIST_ICON
+private fun metaLine(dims: Dims) = dims.textWidth - dims.icon.value - Gaps.BEFORE_LIST - Gaps.LIST_ICON
 
 /** Width of everything in [Details] that always shows: subtasks, date, description icon, and status. */
 private fun fixedDetails(row: TaskRow, dateLabel: String?, config: WidgetConfig, dims: Dims): Float {

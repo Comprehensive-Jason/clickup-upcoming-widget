@@ -15,7 +15,7 @@ import androidx.glance.color.ColorProvider as DayNight
 /** Resolved widget colors for one config. */
 internal class WidgetColors(
   val background: ColorProvider,
-  /** Header band: the theme background at full opacity, whatever the opacity setting or background image. */
+  /** Header band, as see-through as [background]. The two sit side by side, never one over the other. */
   val headerBackground: ColorProvider,
   val text: ColorProvider,
   val muted: ColorProvider,
@@ -33,8 +33,7 @@ internal class WidgetColors(
   val toastBackground: ColorProvider,
   val toastText: ColorProvider,
   val toastAction: ColorProvider,
-  /** Ring color, or null for the thin gray ring. */
-  val ring: (Priority) -> ColorProvider?,
+  val ring: (Priority) -> ColorProvider,
   /** Badge behind a status in one of ClickUp's plain grays. Opaque: RemoteViews drops the alpha of a background tint. */
   val plainBadge: ColorProvider,
   /** A color from ClickUp (status, tag), adjusted to read as text on this background. */
@@ -57,9 +56,6 @@ private fun mix(a: Long, b: Long, t: Float): Long {
   return 0xFF000000 or m(16) or m(8) or m(0)
 }
 
-/** A see-through widget's header: a second layer over the background would be less see-through than the rest. */
-private val CLEAR = ColorProvider(Color.Transparent)
-
 /** WCAG's contrast for icons. */
 private const val ICON_CONTRAST = 3.0
 
@@ -75,7 +71,7 @@ internal fun widgetColors(config: WidgetConfig): WidgetColors {
     fun pair(f: (RawPalette) -> Long) = DayNight(day = argb(f(light)), night = argb(f(dark)))
     return WidgetColors(
       background = if (q == 100) c.widgetBackground else ColorProvider(BG_RES[q / 10]),
-      headerBackground = if (q == 100) c.widgetBackground else CLEAR,
+      headerBackground = if (q == 100) c.widgetBackground else ColorProvider(BG_RES[q / 10]),
       text = c.onSurface,
       muted = c.onSurfaceVariant,
       faded = c.onSurfaceVariant,
@@ -92,7 +88,7 @@ internal fun widgetColors(config: WidgetConfig): WidgetColors {
       toastBackground = c.inverseSurface,
       toastText = c.inverseOnSurface,
       toastAction = c.inversePrimary,
-      ring = { p -> Palettes.priorityRing(p, onDark = true)?.let { night -> DayNight(day = argb(Palettes.priorityRing(p, onDark = false)!!), night = argb(night)) } },
+      ring = { p -> pair { Palettes.priorityRing(p, it.isDark) } },
       plainBadge = pair { mix(it.background, it.text, 0.16f) },
       ink = { v -> pair { Palettes.legible(v, it.background) } },
       iconInk = { v -> pair { Palettes.legible(v, it.background, ICON_CONTRAST) } },
@@ -103,7 +99,7 @@ internal fun widgetColors(config: WidgetConfig): WidgetColors {
   fun pick(f: (RawPalette) -> Long): ColorProvider = DayNight(day = argb(f(day)), night = argb(f(night)))
   return WidgetColors(
     background = pick { Palettes.withAlpha(it.background, opacity) },
-    headerBackground = if (opacity == 1f) pick { it.header } else CLEAR,
+    headerBackground = pick { Palettes.withAlpha(it.header, opacity) },
     text = pick { it.text },
     muted = pick { it.muted },
     faded = pick { Palettes.withAlpha(it.text, 0.40f) },
@@ -119,7 +115,7 @@ internal fun widgetColors(config: WidgetConfig): WidgetColors {
     toastBackground = pick { mix(it.background, it.text, 0.14f) },
     toastText = pick { it.text },
     toastAction = pick { it.accent },
-    ring = { p -> Palettes.priorityRing(p, onDark = true)?.let { pick { pal -> Palettes.priorityRing(p, pal.isDark)!! } } },
+    ring = { p -> pick { Palettes.priorityRing(p, it.isDark) } },
     plainBadge = pick { mix(it.background, it.text, 0.16f) },
     ink = { v -> pick { Palettes.legible(v, it.background) } },
     iconInk = { v -> pick { Palettes.legible(v, it.background, ICON_CONTRAST) } },

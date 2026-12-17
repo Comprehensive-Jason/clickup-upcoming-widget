@@ -34,9 +34,12 @@ data class RawPalette(
 )
 
 object Palettes {
-  /** Read off Todoist's dark widget, except the accent: ClickUp's purple, to tell the two widgets apart. */
+  /**
+   * Read off Todoist's dark widget, except the accent: ClickUp's purple, to tell the two widgets apart.
+   * The divider here and in [TodoistLight] is Todoist's own: see-through, so wallpaper shows through it.
+   */
   val TodoistDark = RawPalette(
-    background = 0xFF1F1F1F, header = 0xFF262626, divider = 0xFF363636,
+    background = 0xFF1F1F1F, header = 0xFF262626, divider = 0x1AFFFFFF,
     text = 0xFFFFFFFF, muted = 0xFFCCCCCC, accent = 0xFF9283F8,
     overdue = 0xFFFF7066, today = 0xFF25B84C, tomorrow = 0xFFFF9A14, soon = 0xFFA970FF,
     ok = 0xFF25B84C, error = 0xFFFF7066, isDark = true,
@@ -44,7 +47,7 @@ object Palettes {
 
   /** Todoist's light colors. */
   val TodoistLight = RawPalette(
-    background = 0xFFFFFFFF, header = 0xFFFAFAFA, divider = 0xFFE6E6E6,
+    background = 0xFFFFFFFF, header = 0xFFFCFAF8, divider = 0x0F000000,
     text = 0xFF202020, muted = 0xFF666666, accent = 0xFF6B5BE6,
     overdue = 0xFFD1453B, today = 0xFF058527, tomorrow = 0xFFAD6200, soon = 0xFF692EC2,
     ok = 0xFF058527, error = 0xFFD1453B, isDark = false,
@@ -89,12 +92,12 @@ object Palettes {
     ThemeMode.CUSTOM -> custom(config)
   }
 
-  /** Ring color of a task with [priority], as Todoist colors its four levels; null for the thin gray ring. */
-  fun priorityRing(priority: Priority, onDark: Boolean): Long? = when (priority) {
+  /** Ring color of a task with [priority], as Todoist colors its four levels. */
+  fun priorityRing(priority: Priority, onDark: Boolean): Long = when (priority) {
     Priority.URGENT -> if (onDark) 0xFFFF7066 else 0xFFD1453B
-    Priority.HIGH -> if (onDark) 0xFFFF9A14 else 0xFFEB8909
+    Priority.HIGH -> if (onDark) 0xFFFF9A13 else 0xFFEB8909
     Priority.NORMAL -> if (onDark) 0xFF5297FF else 0xFF246FE0
-    Priority.LOW, Priority.NONE -> null
+    Priority.LOW, Priority.NONE -> if (onDark) 0xFFA9A9A9 else 0xFF999999
   }
 
   /**

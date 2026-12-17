@@ -47,7 +47,7 @@ enum class ThemeMode(val label: String) {
   CUSTOM("Custom colors"),
 }
 
-/** Row spacing. Comfortable matches Todoist. */
+/** Row spacing: room above and below a 24 dp circle. Comfortable matches Todoist. */
 @Serializable
 enum class Density(val label: String, val rowPaddingDp: Int) {
   COMPACT("Compact", 5),
