@@ -7,6 +7,7 @@ A fork of [joshuawowk/icue-widget-clickup](https://github.com/joshuawowk/icue-wi
 - **The + button opens ClickUp's own new-task screen**; the original sheet appears only when ClickUp isn't installed. ClickUp doesn't document this, so it's copied from its stock widget's "+ Task" button and could break with a ClickUp update (`Nav.clickUpNewTaskIntent`).
 - **Looks like Todoist's Upcoming widget:** a two-line row with ClickUp's status circle (dashed, half filled, or checked) in the priority color, then the subtask count (done/all), the date, a description icon, ClickUp's status badge, and tags, with the list at the right. The status, subtask, and list icons are ClickUp's own, from its web app; a list icon takes the list's ClickUp color, or gray if it has none. Colors are in `style/Palettes.kt` (`TodoistDark`, `TodoistLight`); sizes and spacing are in `Dims` and `Gaps` in `widget/WidgetContent.kt`. Subtasks are included.
 - **Read-only by default:** tapping the ring to complete a task is a widget setting, off.
+- **Resizes like Todoist's widget:** text and spacing stay the same at any size. On a narrow widget each row's second line keeps the date first, then the status, subtasks, and description icon, each whole or left out, and the list name takes what room is left. In the header, the logo and then Refresh step aside so the title fits; Refresh is still in the filter bar. Logic: `planLine` in `widget/WidgetContent.kt` and `fitParts` and `headerExtras` in `widget/WidgetMath.kt`.
 - Dates follow Todoist's format ("Nov 28"). When a refresh fails, the header says "offline" and when it last updated.
 
 Build with `./gradlew testDebugUnitTest assembleRelease` (JDK 21). `release.jks` and `keystore.properties` sign releases; both are ignored by git. Without that same key, a new build can't update the installed app, only replace it after an uninstall.
@@ -57,8 +58,8 @@ ClickUp API with your personal token — no companion service.
     change), **subtasks** (X of Y done, quick-complete with Undo), **status pills**; Open in ClickUp
 - **My Tasks** (everything assigned to you) or a **single list** (picked from your workspace, or by List ID)
 - **Per-widget settings** — every widget instance has its own source, filters and style
-- **Resizable** from 2×2 upward; the layout adapts (narrow widgets drop list names, requesters, stars, tags and the count;
-  short ones the subtitle; the title always keeps its room)
+- **Resizable** from 2×2 upward; the layout adapts (narrow widgets fit each row's details by importance and drop the count,
+  logo, and Refresh; short ones the subtitle; the title always keeps its room)
 - **Style**
   - **System (Material You)** — follows your wallpaper colors and light/dark mode (Android 12+; this is
     not Pixel-only — any Android 12+ phone with dynamic color works, though OEM palettes vary)
