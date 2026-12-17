@@ -20,7 +20,7 @@ class WidgetMathTest {
   @Test fun headerLayoutDropsPartsAsWidthShrinks() {
     val wide = WidgetMath.headerLayout(320f, 1f, showCount = true)
     assertTrue(wide.showTasksWord && wide.showCount && wide.showRefresh)
-    assertEquals(50, wide.buttonDp)
+    assertEquals(48, wide.buttonDp)
     val mid = WidgetMath.headerLayout(250f, 1f, showCount = true)
     assertTrue(!mid.showTasksWord && mid.showCount && mid.showRefresh)
     val small = WidgetMath.headerLayout(170f, 1f, showCount = true, compact = true)

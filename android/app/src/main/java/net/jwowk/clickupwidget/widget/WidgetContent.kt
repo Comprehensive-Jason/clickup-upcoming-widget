@@ -91,7 +91,7 @@ private class PaintMeasure(private val fontScale: Float) : WidgetMath.TextMeasur
   }
 
   companion object {
-    const val SLACK = 1.05f
+    const val SLACK = 1.15f
   }
 }
 
@@ -99,26 +99,43 @@ private class PaintMeasure(private val fontScale: Float) : WidgetMath.TextMeasur
 private class Dims(config: WidgetConfig, widthDp: Float, heightDp: Float, fontScale: Float) {
   val bp = WidgetMath.breakpoints(widthDp, heightDp)
   val scale = WidgetMath.textScale(config.textScale, bp.narrow)
-  // Sizes and insets below are read off Todoist's widget.
-  val title = 17f * scale
+  // Sizes and insets here and in [Gaps] are measured off Todoist's widget, on the same phone at the same width.
+  val title = 16f * scale
   val count = 24f * scale
   val task = 14f * scale
-  val section = 15f * scale
+  val section = 14f * scale
   val meta = 12f * scale
   val chip = 11f * scale
   val badge = 10f * scale
   val icon = (13f * scale).dp
-  val ring = (19f * scale).dp
-  val rowPad = config.density.rowPaddingDp.dp
-  val pad = if (bp.narrow) 10.dp else 14.dp
-  val ringGap = if (bp.narrow) 10.dp else 15.dp
+  val ring = (18f * scale).dp
+  val rowTop = (config.density.rowPaddingDp - 0.75f).dp
+  val rowBottom = (config.density.rowPaddingDp + 0.8f).dp
+  val pad = if (bp.narrow) 10.dp else 12.dp
+  val ringStart = if (bp.narrow) 12.5.dp else 15.1.dp
+  val ringGap = if (bp.narrow) 10.5.dp else 15.1.dp
+  val rowEnd = if (bp.narrow) 10.dp else 12.8.dp
   val contentWidth = widthDp - 2 * pad.value
   val showListName = config.showListName && !bp.narrow
   val showRequester = config.showRequester && !bp.narrow
   val showSnippet = config.showSnippet && !bp.narrow
   /** Estimated width of a row's text, right of the ring. */
-  val textWidth = contentWidth - 2f - ring.value - ringGap.value
+  val textWidth = widthDp - ringStart.value - ring.value - ringGap.value - rowEnd.value
   val measure: WidgetMath.TextMeasure = PaintMeasure(fontScale)
+}
+
+/** Spaces within a task row's second line, in dp. [fixedDetails] adds up the same ones. */
+private object Gaps {
+  /** The line starts slightly right of the task name, and slightly below it. */
+  const val START = 0.55f
+  const val TOP = 0.3f
+  /** Between an icon and its own text. */
+  const val ICON_TEXT = 2.75f
+  const val AFTER_TEXT = 5.4f
+  const val AFTER_ICON = 3.5f
+  const val AFTER_LABEL = 7f
+  const val BEFORE_LIST = 8f
+  const val LIST_ICON = 2.5f
 }
 
 private fun GlanceModifier.clickIf(env: WidgetEnv, action: () -> Action): GlanceModifier =
@@ -248,7 +265,6 @@ private fun ColumnScope.Ready(state: WidgetState, config: WidgetConfig, colors: 
   Column(modifier = GlanceModifier.fillMaxWidth().background(colors.headerBackground)) {
     Header(state, config, view, barOpen, colors, dims, env)
   }
-  Divider(colors)
   Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
     if (view.scopedTotal == 0 && !barOpen) {
       Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) { AllClear(colors, dims) }
@@ -332,23 +348,23 @@ private fun Header(
 ) {
   val context = LocalContext.current
   val hl = headerLayout(config, dims)
-  Row(modifier = GlanceModifier.fillMaxWidth().padding(end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+  Row(modifier = GlanceModifier.fillMaxWidth().padding(end = 2.25.dp, top = 0.3.dp, bottom = 1.1.dp), verticalAlignment = Alignment.CenterVertically) {
     if (!dims.bp.narrow) {
       Box(
-        modifier = GlanceModifier.height(hl.buttonDp.dp).padding(start = dims.pad + 3.dp, end = 4.dp).clickIf(env) { actionStartActivity(Nav.clickUpHomeIntent(context)) },
+        modifier = GlanceModifier.height(hl.buttonDp.dp).padding(start = 15.5.dp, end = 4.dp).clickIf(env) { actionStartActivity(Nav.clickUpHomeIntent(context)) },
         contentAlignment = Alignment.CenterStart,
       ) {
         Image(
           provider = ImageProvider(R.drawable.ic_w_clickup),
           contentDescription = context.getString(R.string.w_open_clickup),
-          modifier = GlanceModifier.size((19f * dims.scale).dp),
+          modifier = GlanceModifier.size((21f * dims.scale).dp),
           colorFilter = ColorFilter.tint(colors.accent),
         )
       }
     }
     // The title area toggles the filter bar; the right-hand controls have their own taps.
     Column(
-      modifier = GlanceModifier.defaultWeight().padding(start = dims.pad, top = 4.dp, bottom = 4.dp)
+      modifier = GlanceModifier.defaultWeight().padding(start = if (dims.bp.narrow) dims.pad else 11.75.dp, top = 4.3.dp, bottom = 3.6.dp)
         .clickIf(env) { actionRunCallback<ToggleFilterBarAction>() },
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
@@ -563,10 +579,13 @@ private fun ActionPill(
 /** "Overdue", "Thursday, Dec 10 • Today": the heading of one day. */
 @Composable
 private fun SectionHeading(section: UpcomingSection, colors: WidgetColors, dims: Dims) {
+  // Todoist's Overdue heading is taller than its day headings, to fit a Reschedule button. Ours has no
+  // button, but keeps the height so the rows below line up.
+  val overdue = section.due == DueClass.OVERDUE
   Column(modifier = GlanceModifier.fillMaxWidth()) {
     Text(
       section.title,
-      modifier = GlanceModifier.fillMaxWidth().padding(start = dims.pad - 1.dp, end = dims.pad, top = 6.dp, bottom = 6.dp),
+      modifier = GlanceModifier.fillMaxWidth().padding(start = dims.pad, end = dims.pad, top = if (overdue) 14.2.dp else 8.dp, bottom = if (overdue) 14.2.dp else 7.dp),
       style = style(colors.text, dims.section, bold = true),
       maxLines = 1,
     )
@@ -589,7 +608,7 @@ private fun TaskRowView(
   val task = row.task
   Column(modifier = GlanceModifier.fillMaxWidth()) {
     Row(
-      modifier = GlanceModifier.fillMaxWidth().padding(start = dims.pad + 2.dp, end = dims.pad, top = dims.rowPad, bottom = dims.rowPad)
+      modifier = GlanceModifier.fillMaxWidth().padding(start = dims.ringStart, end = dims.rowEnd, top = dims.rowTop, bottom = dims.rowBottom)
         .clickIf(env) {
           actionStartActivity(
             when (config.tapAction) {
@@ -610,19 +629,27 @@ private fun TaskRowView(
         if (dims.showSnippet && task.snippet.isNotEmpty()) {
           Text(task.snippet, style = style(colors.muted, dims.meta), maxLines = 1)
         }
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-          // Weighted, so a long line cuts its last label short instead of pushing the list off the row.
-          Row(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = GlanceModifier.fillMaxWidth().padding(start = Gaps.START.dp, top = Gaps.TOP.dp), verticalAlignment = Alignment.CenterVertically) {
+          val showList = dims.showListName && task.listName.isNotBlank()
+          // The list name takes the room the details leave and shortens itself: the phone's font can be wider
+          // than measured, and then the name should give way, not the status. Only when the details alone
+          // crowd the line are they cut instead, so the list stays on the row.
+          val crowded = showList && fixedDetails(row, dateLabel, config, dims) > metaLine(dims) * (1 - LEAST_LIST_SHARE)
+          Row(
+            modifier = if (showList && !crowded) GlanceModifier else GlanceModifier.defaultWeight(),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
             Details(row, dateLabel, config, colors, dims)
           }
-          if (dims.showListName && task.listName.isNotBlank()) {
+          if (showList) {
+            val name = GlanceModifier.padding(start = Gaps.BEFORE_LIST.dp)
             Text(
-              WidgetMath.fitText(task.listName, listNameRoom(row, dateLabel, config, dims), dims.meta, dims.measure),
-              modifier = GlanceModifier.padding(start = 8.dp),
-              style = style(colors.muted, dims.meta),
+              if (crowded) WidgetMath.fitText(task.listName, metaLine(dims) * LEAST_LIST_SHARE, dims.meta, dims.measure) else task.listName,
+              modifier = if (crowded) name else name.defaultWeight(),
+              style = style(colors.muted, dims.meta, align = TextAlign.End),
               maxLines = 1,
             )
-            Spacer(GlanceModifier.width(3.dp))
+            Spacer(GlanceModifier.width(Gaps.LIST_ICON.dp))
             Icon(R.drawable.ic_w_list, task.listColorHex?.let { colors.iconInk(TaskLogic.parseColor(it)) } ?: colors.muted, dims.icon)
           }
         }
@@ -645,7 +672,7 @@ private fun Ring(task: TaskItem, inFlight: Boolean, config: WidgetConfig, colors
       ),
     )
   }
-  Box(modifier = GlanceModifier.padding(end = dims.ringGap).then(if (config.showCheckCircle) complete else GlanceModifier)) {
+  Box(modifier = GlanceModifier.padding(end = dims.ringGap, top = 1.4.dp).then(if (config.showCheckCircle) complete else GlanceModifier)) {
     Image(
       provider = ImageProvider(
         if (inFlight) R.drawable.ic_w_status_done else statusIcon(task),
@@ -661,24 +688,17 @@ private fun Ring(task: TaskItem, inFlight: Boolean, config: WidgetConfig, colors
   }
 }
 
-/** What [Details] leaves free for the list name, and at least [LEAST_LIST_SHARE] of the line. */
-private fun listNameRoom(row: TaskRow, dateLabel: String?, config: WidgetConfig, dims: Dims): Float {
-  val details = fixedDetails(row, dateLabel, config, dims) +
-    labels(row, dateLabel, config, dims).sumOf { dims.measure.widthDp(it.first, dims.meta, false) + 7.0 }.toFloat()
-  return maxOf(metaLine(dims) - details, metaLine(dims) * LEAST_LIST_SHARE)
-}
-
 /** Width of a row's second line, less the list icon. */
-private fun metaLine(dims: Dims) = dims.textWidth - dims.icon.value - 11f
+private fun metaLine(dims: Dims) = dims.textWidth - dims.icon.value - Gaps.START - Gaps.BEFORE_LIST - Gaps.LIST_ICON
 
 /** Width of everything in [Details] that always shows: subtasks, date, description icon, and status. */
 private fun fixedDetails(row: TaskRow, dateLabel: String?, config: WidgetConfig, dims: Dims): Float {
   val icon = dims.icon.value
-  fun iconAndText(text: String) = icon + 3f + dims.measure.widthDp(text, dims.meta, false) + 6f
+  fun iconAndText(text: String) = icon + Gaps.ICON_TEXT + dims.measure.widthDp(text, dims.meta, false) + Gaps.AFTER_TEXT
   return (subtaskLabel(row.task, config)?.let(::iconAndText) ?: 0f) +
     (if (config.showDueChip && dateLabel != null) iconAndText(dateLabel) else 0f) +
-    (if (config.showDescriptionIcon && !dims.showSnippet && row.task.snippet.isNotEmpty()) icon + 6f else 0f) +
-    (statusName(row.task, config)?.let { 10f * dims.scale + 11f + dims.measure.widthDp(it, dims.badge, true) + 7f } ?: 0f)
+    (if (config.showDescriptionIcon && !dims.showSnippet && row.task.snippet.isNotEmpty()) icon + Gaps.AFTER_ICON else 0f) +
+    (statusName(row.task, config)?.let { 10f * dims.scale + 11f + dims.measure.widthDp(it, dims.badge, true) + Gaps.AFTER_LABEL } ?: 0f)
 }
 
 /** Subtasks done and in all, as Todoist shows them ("0/2"), or null when there are none to show. */
@@ -703,7 +723,7 @@ private fun labels(row: TaskRow, dateLabel: String?, config: WidgetConfig, dims:
   val name = minOf(dims.measure.widthDp(task.listName, dims.meta, false), line * TAGS_LIST_SHARE)
   var room = line - name - fixedDetails(row, dateLabel, config, dims)
   return all.filter { (text, _) ->
-    val width = dims.measure.widthDp(text, dims.meta, false) + 7f
+    val width = dims.measure.widthDp(text, dims.meta, false) + Gaps.AFTER_LABEL
     (width <= room).also { if (it) room -= width }
   }
 }
@@ -714,9 +734,9 @@ private fun Details(row: TaskRow, dateLabel: String?, config: WidgetConfig, colo
   val task = row.task
   val due = row.due
   subtaskLabel(task, config)?.let {
-    Row(modifier = GlanceModifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = GlanceModifier.padding(end = Gaps.AFTER_TEXT.dp), verticalAlignment = Alignment.CenterVertically) {
       Icon(R.drawable.ic_w_subtask, colors.muted, dims.icon)
-      Spacer(GlanceModifier.width(3.dp))
+      Spacer(GlanceModifier.width(Gaps.ICON_TEXT.dp))
       Text(it, style = style(colors.muted, dims.meta), maxLines = 1)
     }
   }
@@ -728,20 +748,20 @@ private fun Details(row: TaskRow, dateLabel: String?, config: WidgetConfig, colo
       DueClass.SOON -> colors.soon
       DueClass.LATER -> colors.muted
     }
-    Row(modifier = GlanceModifier.padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = GlanceModifier.padding(end = Gaps.AFTER_TEXT.dp), verticalAlignment = Alignment.CenterVertically) {
       Icon(R.drawable.ic_w_date, color, dims.icon)
-      Spacer(GlanceModifier.width(3.dp))
+      Spacer(GlanceModifier.width(Gaps.ICON_TEXT.dp))
       Text(dateLabel, style = style(color, dims.meta), maxLines = 1)
     }
   }
   if (config.showDescriptionIcon && !dims.showSnippet && task.snippet.isNotEmpty()) {
-    Box(GlanceModifier.padding(end = 6.dp)) { Icon(R.drawable.ic_w_description, colors.muted, dims.icon) }
+    Box(GlanceModifier.padding(end = Gaps.AFTER_ICON.dp)) { Icon(R.drawable.ic_w_description, colors.muted, dims.icon) }
   }
   statusName(task, config)?.let { StatusBadge(it, task, colors, dims) }
   labels(row, dateLabel, config, dims).forEach { (text, color) ->
     Text(
       text,
-      modifier = GlanceModifier.padding(end = 7.dp),
+      modifier = GlanceModifier.padding(end = Gaps.AFTER_LABEL.dp),
       style = style(color?.let(colors.ink) ?: colors.muted, dims.meta),
       maxLines = 1,
     )
@@ -767,7 +787,7 @@ private fun StatusBadge(name: String, task: TaskItem, colors: WidgetColors, dims
   val fill = TaskLogic.parseColor(task.statusColorHex)
   val plain = Palettes.isPlainStatus(fill)
   val ink = if (plain) colors.text else ColorProvider(Color(if (Palettes.isDark(fill)) 0xFFFFFFFF else 0xFF111111))
-  Box(GlanceModifier.padding(end = 7.dp)) {
+  Box(GlanceModifier.padding(end = Gaps.AFTER_LABEL.dp)) {
     Row(
       modifier = GlanceModifier
         .background(

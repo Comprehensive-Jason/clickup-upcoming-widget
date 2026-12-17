@@ -47,12 +47,12 @@ enum class ThemeMode(val label: String) {
   CUSTOM("Custom colors"),
 }
 
-/** Row spacing. */
+/** Row spacing. Comfortable matches Todoist. */
 @Serializable
 enum class Density(val label: String, val rowPaddingDp: Int) {
   COMPACT("Compact", 5),
-  COMFORTABLE("Comfortable", 10),
-  SPACIOUS("Spacious", 14),
+  COMFORTABLE("Comfortable", 12),
+  SPACIOUS("Spacious", 16),
 }
 
 /**

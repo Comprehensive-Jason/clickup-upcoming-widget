@@ -41,7 +41,7 @@ internal object WidgetMath {
       showTasksWord = count && contentWidthDp >= 290f * k,
       showCount = count,
       showRefresh = contentWidthDp >= 160f * k,
-      buttonDp = if (compact) 32 else 50,
+      buttonDp = if (compact) 32 else 48,
     )
   }
 
