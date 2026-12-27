@@ -41,6 +41,7 @@ class ClickUpTaskRepository(private val tokenStore: TokenStore) : TaskRepository
   override suspend fun workspaces(): List<Workspace> = api().workspaces()
   override suspend fun lists(workspaceId: String): List<ListRef> = api().lists(workspaceId)
   override suspend fun fetchTasks(config: WidgetConfig): TaskFetch = api().fetchTasks(config)
+  override suspend fun withExtras(fetch: TaskFetch): List<TaskItem> = api().withExtras(fetch)
   override suspend fun listStatuses(listId: String): List<TaskStatus> = api().listStatuses(listId)
   override suspend fun taskDetail(task: TaskItem): TaskDetail = api().taskDetail(task)
   override suspend fun completeTask(taskId: String, listId: String) = api().completeTask(taskId, listId)

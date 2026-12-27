@@ -748,4 +748,12 @@ class TaskLogicTest {
     val present = listOf(st("Active", "custom"), st("Backlog", "unstarted"), st("Open", "open"), st("Done", "done"))
     assertEquals(listOf("Open", "Backlog", "Active", "Done"), TaskLogic.orderStatuses(present, emptyList()).map { it.name })
   }
+
+  @Test
+  fun finishedTasksAreNotDue() {
+    val tasks = listOf(task("open", dueMs = now), task("shipped", type = "done", dueMs = now))
+    for (filter in listOf(DueFilter.TODAY, DueFilter.WEEK)) {
+      assertEquals(listOf("open"), view(tasks, WidgetConfig(dueFilter = filter, statusDefault = "")).visible.map { it.task.id })
+    }
+  }
 }

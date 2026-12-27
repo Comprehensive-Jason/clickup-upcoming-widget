@@ -29,6 +29,7 @@
     <string name="w_err_token">Invalid API token — check settings</string>
     <string name="w_err_access">No access to this list — check widget settings</string>
     <string name="w_err_network">Network error — retrying on next refresh</string>
+    <string name="w_err_other">Could not refresh</string>
     <string name="w_err_http">ClickUp error (HTTP %1$d)</string>
     <string name="w_cd_refresh">Refresh tasks</string>
     <string name="w_cd_new_task">New task</string>

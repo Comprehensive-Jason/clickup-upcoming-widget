@@ -134,8 +134,8 @@ class ClickUpApiTest {
     route("GET /list/4", """{"err":"nope"}""", code = 500)
     val api = api()
     val expected = listOf("#e50000", "#e50000", null, null, null, null)
-    assertEquals(expected, api.fetchTasks(WidgetConfig()).tasks.map { it.listColorHex })
-    assertEquals(expected, api.fetchTasks(WidgetConfig()).tasks.map { it.listColorHex })
+    assertEquals(expected, api.withExtras(api.fetchTasks(WidgetConfig())).map { it.listColorHex })
+    assertEquals(expected, api.withExtras(api.fetchTasks(WidgetConfig())).map { it.listColorHex })
     assertEquals(1, requests("/list/1").size)
   }
 
@@ -151,7 +151,8 @@ class ClickUpApiTest {
         {"id":"a3","name":"A3","parent":"a","status":{"status":"shipped","type":"done"}},
         {"id":"a2x","name":"A2x","parent":"a2","status":{"status":"to do","type":"open"}},
         {"id":"b","name":"B","list":{"id":"2"}}],"last_page":true}""")
-    val (a, b) = api().fetchTasks(WidgetConfig()).tasks
+    val api = api()
+    val (a, b) = api.withExtras(api.fetchTasks(WidgetConfig()))
     assertEquals(3 to 2, a.subtaskCount to a.subtasksDone)
     assertEquals(0 to 0, b.subtaskCount to b.subtasksDone)
     val query = seen.map { it.requestUrl!! }.single { it.queryParameter("list_ids[]") != null }
@@ -161,10 +162,22 @@ class ClickUpApiTest {
   }
 
   @Test
-  fun subtaskCounts_failingLeavesTasksAlone() = runTest {
+  fun extras_failingKeepWhatWasThere() = runTest {
     route("GET /team/9001/task", """{"tasks":[{"id":"a","name":"A","list":{"id":"1","name":"L"}}]}""")
     route("GET /team/9001/task#lists", """{"err":"nope"}""", code = 500)
-    assertEquals(listOf("a" to 0), api().fetchTasks(WidgetConfig()).tasks.map { it.id to it.subtaskCount })
+    route("GET /list/1", """{"err":"nope"}""", code = 500)
+    val api = api()
+    val fetch = api.fetchTasks(WidgetConfig())
+    val shown = fetch.copy(tasks = fetch.tasks.map { it.copy(listColorHex = "#e50000", subtaskCount = 3, subtasksDone = 1) })
+    assertEquals(shown.tasks, api.withExtras(shown))
+  }
+
+  @Test
+  fun fetchTasks_doesNotWaitForExtras() = runTest {
+    route("GET /team/9001/task", """{"tasks":[{"id":"a","name":"A","list":{"id":"1","name":"L"}}]}""")
+    api().fetchTasks(WidgetConfig())
+    assertEquals(0, requests("/list/1").size)
+    assertEquals(1, requests("/team/9001/task").size)
   }
 
   @Test

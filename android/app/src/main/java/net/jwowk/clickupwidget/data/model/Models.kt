@@ -125,6 +125,8 @@ data class TaskFetch(
   val workspaceName: String,
   /** In list mode: the list's statuses in configured order (drives chip order). Empty in My Tasks mode. */
   val listStatuses: List<TaskStatus>,
+  /** Workspace the tasks came from; null when unknown. */
+  val workspaceId: String? = null,
 )
 
 /** Thrown by the repository when no API token is configured (widget shows the setup state). */

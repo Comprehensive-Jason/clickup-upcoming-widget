@@ -1,13 +1,11 @@
 package net.jwowk.clickupwidget.widget
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.net.Uri
 import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
@@ -421,13 +419,13 @@ private fun Header(
         }
       }
       // With no subtitle the widget still has to say that what it shows may be out of date.
-      if (state.snapshot.offline || config.showSubtitle && !dims.bp.short) {
+      if (state.snapshot.offline || state.snapshot.problem != null || config.showSubtitle && !dims.bp.short) {
         val sub = if (state.ui.isRefreshing(System.currentTimeMillis())) {
           context.getString(R.string.w_refreshing)
         } else {
           listOfNotNull(
             state.snapshot.workspaceName.takeIf { config.showSubtitle && it.isNotBlank() },
-            context.getString(R.string.w_offline).takeIf { state.snapshot.offline },
+            state.snapshot.problem ?: context.getString(R.string.w_offline).takeIf { state.snapshot.offline },
             context.getString(R.string.w_updated, UPDATED_FORMAT.format(Date(state.snapshot.fetchedAtMs))).takeIf { state.snapshot.fetchedAtMs > 0 },
             context.getString(R.string.w_filtered).takeIf { view.anyConstrained },
           ).joinToString(" • ")
@@ -461,7 +459,7 @@ private fun Header(
   }
 }
 
-private fun headerTitle(config: WidgetConfig) = config.title.ifBlank { "My Tasks" }
+private fun headerTitle(config: WidgetConfig) = config.title.ifBlank { WidgetConfig.DEFAULT_TITLE }
 
 /** Where the title starts with no logo before it: Todoist's 2 dp edge and 12 dp title padding. */
 private const val TITLE_ALONE_START = 14f
@@ -561,9 +559,7 @@ private fun LazyListScope.filterBar(
       // Both pills need ~210dp; below that "Open ClickUp" would only show truncated.
       if (dims.contentWidth >= 210f) {
         ActionPill(R.drawable.ic_detail_open_in_new, context.getString(R.string.w_open_clickup), colors, dims, env) {
-          actionStartActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse("https://app.clickup.com")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-          )
+          actionStartActivity(Nav.clickUpHomeIntent(context))
         }
       }
     }

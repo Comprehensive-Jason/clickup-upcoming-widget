@@ -1,6 +1,7 @@
 package net.jwowk.clickupwidget.work
 
 import android.content.Context
+import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -8,17 +9,14 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import net.jwowk.clickupwidget.Graph
-import net.jwowk.clickupwidget.R
 import net.jwowk.clickupwidget.data.model.ClickUpApiException
 import net.jwowk.clickupwidget.data.model.LoadState
-import net.jwowk.clickupwidget.data.model.NoTokenException
 import net.jwowk.clickupwidget.data.model.TaskFetch
 import net.jwowk.clickupwidget.data.model.WidgetConfig
 import net.jwowk.clickupwidget.data.model.WidgetSnapshot
 import net.jwowk.clickupwidget.widget.TasksWidget
 import net.jwowk.clickupwidget.widget.WidgetStore
 import net.jwowk.clickupwidget.widget.WidgetUpdater
-import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Fetches tasks for one widget (input [WidgetWork.KEY_APP_WIDGET_ID]) or every placed widget, into its snapshot. */
@@ -61,11 +59,15 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
       }
       throw e
     } catch (e: Exception) {
+      // The type and code only: a message can hold task names.
+      Log.w(TAG, "Refresh failed: ${e.javaClass.simpleName} ${(e as? ClickUpApiException)?.code ?: ""}")
       kotlin.Result.failure(e)
     }
     val stale = staleCommitting(ctx, appWidgetId, WidgetStore.read(ctx, glanceId).committing)
     val now = System.currentTimeMillis()
+    var shown: TaskFetch? = null
     WidgetStore.updateAndRender(ctx, glanceId) { s ->
+      shown = null
       // The widget was re-pointed (list/workspace) while this fetch was in flight: its result is stale.
       if (s.config != null && !sameSource(s.config, config)) {
         return@updateAndRender s.copy(ui = s.ui.copy(refreshStartedMs = 0))
@@ -74,34 +76,26 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         onSuccess = { f ->
           WidgetSnapshot(
             loadState = LoadState.READY,
-            tasks = f.tasks,
+            tasks = f.tasks.withExtrasFrom(s.snapshot.tasks).also { shown = f.copy(tasks = it) },
             listStatuses = f.listStatuses,
             workspaceName = f.workspaceName,
             fetchedAtMs = now,
             offline = false,
           )
         },
-        onFailure = { e -> failedSnapshot(ctx, s.snapshot, e) },
+        onFailure = { e -> s.snapshot.afterFailure(e, ctx::getString) },
       )
       s.copy(snapshot = snapshot, ui = s.ui.copy(refreshStartedMs = 0), committing = s.committing - stale)
         .openBarIfFilteredEmpty(now)
     }
-  }
 
-  private fun failedSnapshot(ctx: Context, prev: WidgetSnapshot, e: Throwable): WidgetSnapshot {
-    if (e is NoTokenException) return WidgetSnapshot(loadState = LoadState.SETUP)
-    // A rejected token won't fix itself: say so instead of showing stale tasks as "offline" forever.
-    if (e is ClickUpApiException && e.code == 401) {
-      return WidgetSnapshot(loadState = LoadState.ERROR, errorMessage = ctx.getString(R.string.w_err_token), authError = true)
+    // Colors and counts take more requests, so the tasks are shown first and these filled in after.
+    val before = shown ?: return
+    val full = Graph.repository().withExtras(before)
+    if (full == before.tasks) return
+    WidgetStore.updateAndRender(ctx, glanceId) { s ->
+      if (s.snapshot.fetchedAtMs != now) s else s.copy(snapshot = s.snapshot.copy(tasks = s.snapshot.tasks.replaceExtras(full)))
     }
-    if (prev.loadState == LoadState.READY) return prev.copy(offline = true)
-    val message = when {
-      e is ClickUpApiException && e.code == 403 -> ctx.getString(R.string.w_err_access)
-      e is ClickUpApiException -> ctx.getString(R.string.w_err_http, e.code)
-      e is IOException -> ctx.getString(R.string.w_err_network)
-      else -> e.message ?: e.javaClass.simpleName
-    }
-    return WidgetSnapshot(loadState = LoadState.ERROR, errorMessage = message)
   }
 
   private fun sameSource(a: WidgetConfig, b: WidgetConfig) = a.listId == b.listId && a.workspaceId == b.workspaceId
@@ -116,6 +110,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
   }
 
   private companion object {
+    const val TAG = "RefreshWorker"
     const val DEDUPE_MS = 20_000L
   }
 }

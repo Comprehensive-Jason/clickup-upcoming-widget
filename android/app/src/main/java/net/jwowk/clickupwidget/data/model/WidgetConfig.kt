@@ -71,7 +71,7 @@ data class WidgetConfig(
   val listId: String = "",
   /** Display name of [listId], for the config screen only. */
   val listName: String = "",
-  val title: String = "Upcoming",
+  val title: String = DEFAULT_TITLE,
   val dueFilter: DueFilter = DueFilter.UPCOMING,
   val priorityDefault: PriorityDefault = PriorityDefault.ALL,
   /** Comma-separated status names pre-selected in the filter. Blank or no match = all. */
@@ -121,6 +121,7 @@ data class WidgetConfig(
   val isListMode: Boolean get() = listId.isNotBlank()
 
   companion object {
+    const val DEFAULT_TITLE = "Upcoming"
     const val MIN_TASKS = 3
     const val MAX_TASKS = 50
   }

@@ -38,6 +38,12 @@ interface TaskRepository {
    */
   suspend fun fetchTasks(config: WidgetConfig): TaskFetch
 
+  /**
+   * [fetch]'s tasks with what takes more requests: their lists' colors and their subtask counts. What can't be
+   * loaded stays as it is in [fetch]. Apart from cancellation, never throws.
+   */
+  suspend fun withExtras(fetch: TaskFetch): List<TaskItem> = fetch.tasks
+
   /** Statuses configured on a list, in list order. Cached in memory per list id. */
   suspend fun listStatuses(listId: String): List<TaskStatus>
 

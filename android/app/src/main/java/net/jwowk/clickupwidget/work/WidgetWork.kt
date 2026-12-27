@@ -11,6 +11,7 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import net.jwowk.clickupwidget.data.model.WidgetUiState
 import java.util.concurrent.TimeUnit
 
 /** Work names, tags and enqueue helpers for the widget's background jobs. */
@@ -29,6 +30,7 @@ object WidgetWork {
   fun refreshName(appWidgetId: Int?) = "refresh-${appWidgetId ?: "all-now"}"
   fun completeName(appWidgetId: Int, taskId: String) = "complete-$appWidgetId-$taskId"
   fun toastName(appWidgetId: Int) = "toast-$appWidgetId"
+  fun refreshExpiryName(appWidgetId: Int) = "refresh-expiry-$appWidgetId"
 
   /**
    * One-time refresh of one widget (or all when null). Manual refreshes replace an in-flight one and
@@ -38,8 +40,8 @@ object WidgetWork {
    * Manual refreshes on Android 12+ are expedited and require network. A plain job from a background app gets
    * no network under Battery Saver (and similar vendor power modes), so a Refresh tap used to do nothing until
    * the app next came to the foreground. An expedited job that declares a network need is let through; past the
-   * system's quota it runs as a normal job. Offline, it waits for a connection (the button frees up after
-   * [net.jwowk.clickupwidget.data.model.WidgetUiState.REFRESH_TIMEOUT_MS]). Older Android would run expedited
+   * system's quota it runs as a normal job. Offline, it waits for a connection (the tap itself
+   * has already said so, see [net.jwowk.clickupwidget.widget.RefreshAction]). Older Android would run expedited
    * work as a foreground service with a notification, so manual refreshes stay plain there.
    */
   fun refresh(context: Context, appWidgetId: Int?, manual: Boolean, delayMs: Long = 0, dedupe: Boolean = false) {
@@ -76,13 +78,20 @@ object WidgetWork {
   }
 
   /** Re-render after [delayMs] so an expired toast disappears. */
-  fun clearToastLater(context: Context, appWidgetId: Int, delayMs: Long) {
+  fun clearToastLater(context: Context, appWidgetId: Int, delayMs: Long) =
+    clearExpiredLater(context, appWidgetId, delayMs, toastName(appWidgetId))
+
+  /** Re-render once a manual refresh counts as abandoned, so the Refresh button doesn't stay gray. */
+  fun expireRefreshLater(context: Context, appWidgetId: Int) =
+    clearExpiredLater(context, appWidgetId, WidgetUiState.REFRESH_TIMEOUT_MS + 1_000, refreshExpiryName(appWidgetId))
+
+  private fun clearExpiredLater(context: Context, appWidgetId: Int, delayMs: Long, name: String) {
     val req = OneTimeWorkRequestBuilder<ToastClearWorker>()
       .setInputData(workDataOf(KEY_APP_WIDGET_ID to appWidgetId))
       .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
       .addTag(widgetTag(appWidgetId))
       .build()
-    WorkManager.getInstance(context).enqueueUniqueWork(toastName(appWidgetId), ExistingWorkPolicy.REPLACE, req)
+    WorkManager.getInstance(context).enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, req)
   }
 
   fun cancelForWidget(context: Context, appWidgetId: Int) {

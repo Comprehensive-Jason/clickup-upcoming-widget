@@ -7,7 +7,9 @@ import net.jwowk.clickupwidget.data.model.TaskItem
 import net.jwowk.clickupwidget.data.model.WidgetConfig
 import net.jwowk.clickupwidget.data.model.WidgetSnapshot
 import net.jwowk.clickupwidget.data.model.WidgetUiState
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -62,5 +64,37 @@ class WidgetStateTest {
     val ui = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
       .decodeFromString(WidgetUiState.serializer(), """{"refreshing":true}""")
     assertFalse(ui.isRefreshing(5_000))
+  }
+
+  @Test fun turningAStatusBackOnStopsFiltering() {
+    val off = state(null).toggleStatus("doing", 0)
+    assertEquals(setOf("to do"), off.ui.selectedStatuses)
+    assertNull(off.toggleStatus("doing", 0).ui.selectedStatuses)
+  }
+
+  @Test fun withDefaultStatusesSetEveryChipOnStaysAnExplicitChoice() {
+    val s = state(null).let { it.copy(config = it.config!!.copy(statusDefault = "to do")) }
+    assertEquals(setOf("to do", "doing"), s.toggleStatus("doing", 0).ui.selectedStatuses)
+  }
+
+  @Test fun turningOnePriorityOffKeepsTheOnesNoTaskHasYet() {
+    val off = state(null).togglePriority("low", 0)
+    assertEquals(Priority.entries.map { it.key }.toSet() - "low", off.ui.selectedPriorities)
+    val urgent = TaskItem("c", "C", status = "to do", priority = Priority.URGENT)
+    val later = off.copy(snapshot = off.snapshot.copy(tasks = tasks + urgent))
+    assertEquals(listOf("a", "c"), later.view(0).visible.map { it.task.id }.sorted())
+  }
+
+  // Saved by 0.7.6 and earlier, which stored only the priorities on screen.
+  @Test fun aCutPrioritySelectionHealsOnceEveryChipIsOn() {
+    val s = state(null, setOf("high")).togglePriority("low", 0)
+    assertEquals(Priority.entries.map { it.key }.toSet(), s.ui.selectedPriorities)
+  }
+
+  @Test fun expiredToastAndRefreshAreCleared() {
+    val ui = WidgetUiState(toast = "x", toastUntilMs = 100, refreshStartedMs = 50)
+    assertEquals(ui, ui.withoutExpired(99))
+    assertEquals(WidgetUiState(refreshStartedMs = 50), ui.withoutExpired(100))
+    assertEquals(WidgetUiState(), ui.withoutExpired(50 + WidgetUiState.REFRESH_TIMEOUT_MS))
   }
 }

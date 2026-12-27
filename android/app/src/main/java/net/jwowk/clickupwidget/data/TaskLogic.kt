@@ -122,7 +122,7 @@ object TaskLogic {
 
   /**
    * iCUE renderTasks minus the DOM:
-   *  1. due filter (TODAY: due && sort ≤ 0; WEEK: due && sort ≤ 7)
+   *  1. due filter (TODAY: due && not done && sort ≤ 0; WEEK: due && not done && sort ≤ 7)
    *  2. present statuses (first-seen color/type per name) and priorities
    *  3. resolve null selections (status from config.statusDefault, priority from config.priorityDefault)
    *  4. a dimension narrows only if its effective selection is a proper non-empty subset of present
@@ -144,8 +144,8 @@ object TaskLogic {
       // ClickUp still returns "done"-type tasks with include_closed=false; a finished task isn't overdue.
       DueFilter.UPCOMING -> rows.filter { it.due != null && !it.task.isDone }
       DueFilter.ALL -> rows
-      DueFilter.TODAY -> rows.filter { it.due != null && it.due.sort <= 0 }
-      DueFilter.WEEK -> rows.filter { it.due != null && it.due.sort <= 7 }
+      DueFilter.TODAY -> rows.filter { it.due != null && !it.task.isDone && it.due.sort <= 0 }
+      DueFilter.WEEK -> rows.filter { it.due != null && !it.task.isDone && it.due.sort <= 7 }
     }
 
     // Statuses + priorities actually present in the in-scope tasks (drive the chips).

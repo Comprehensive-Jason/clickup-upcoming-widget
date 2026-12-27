@@ -6,8 +6,10 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.action.ActionCallback
 import net.jwowk.clickupwidget.Graph
 import net.jwowk.clickupwidget.R
-import net.jwowk.clickupwidget.data.TaskLogic
+import net.jwowk.clickupwidget.work.Connectivity
 import net.jwowk.clickupwidget.work.WidgetWork
+import net.jwowk.clickupwidget.work.afterFailure
+import java.io.IOException
 
 /** Action parameter keys for the widget callbacks. */
 internal object WidgetParams {
@@ -24,26 +26,24 @@ class ToggleFilterBarAction : ActionCallback {
   }
 }
 
-/** Status chip tap. Resolves a null selection from the config default first. */
+/** Status chip tap. */
 class ToggleStatusAction : ActionCallback {
   override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
     val name = parameters[WidgetParams.STATUS] ?: return
     val now = System.currentTimeMillis()
     WidgetStore.updateAndRender(context, glanceId) { s ->
-      val current = s.ui.selectedStatuses ?: s.view(now).selectedStatuses
-      s.copy(ui = s.ui.copy(selectedStatuses = TaskLogic.toggle(current, name))).openBarIfFilteredEmpty(now)
+      s.toggleStatus(name, now).openBarIfFilteredEmpty(now)
     }
   }
 }
 
-/** Priority chip tap. Seeds a null selection from the config default first. */
+/** Priority chip tap. */
 class TogglePriorityAction : ActionCallback {
   override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
     val key = parameters[WidgetParams.PRIORITY] ?: return
     val now = System.currentTimeMillis()
     WidgetStore.updateAndRender(context, glanceId) { s ->
-      val current = s.ui.selectedPriorities ?: s.view(now).selectedPriorities
-      s.copy(ui = s.ui.copy(selectedPriorities = TaskLogic.toggle(current, key))).openBarIfFilteredEmpty(now)
+      s.togglePriority(key, now).openBarIfFilteredEmpty(now)
     }
   }
 }
@@ -100,17 +100,27 @@ class UndoAction : ActionCallback {
   }
 }
 
-/** Refresh button / error-state tap. Ignored while a refresh is live; an abandoned one is replaced. */
+/**
+ * Refresh button / error-state tap. Ignored while a refresh is live; an abandoned one is replaced. With no
+ * connection the widget says so at once: the refresh itself only runs once there is one, and can't say it.
+ */
 class RefreshAction : ActionCallback {
   override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
     val now = System.currentTimeMillis()
+    val online = Connectivity.hasInternet(context)
     var already = false
     WidgetStore.update(context, glanceId) { s ->
       already = s.ui.isRefreshing(now)
-      if (already) s else s.copy(ui = s.ui.copy(refreshStartedMs = now))
+      when {
+        already -> s
+        online -> s.copy(ui = s.ui.copy(refreshStartedMs = now))
+        else -> s.copy(snapshot = s.snapshot.afterFailure(IOException("No connection"), context::getString))
+      }
     }
     if (already) return
     TasksWidget().update(context, glanceId)
-    WidgetWork.refresh(context, WidgetStore.appWidgetId(context, glanceId), manual = true)
+    val appWidgetId = WidgetStore.appWidgetId(context, glanceId)
+    WidgetWork.refresh(context, appWidgetId, manual = true)
+    if (online) WidgetWork.expireRefreshLater(context, appWidgetId)
   }
 }

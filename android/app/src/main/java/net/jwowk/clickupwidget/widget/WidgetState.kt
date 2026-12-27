@@ -15,6 +15,7 @@ import kotlinx.serialization.json.Json
 import net.jwowk.clickupwidget.data.TaskLogic
 import net.jwowk.clickupwidget.data.TaskListView
 import net.jwowk.clickupwidget.data.model.LoadState
+import net.jwowk.clickupwidget.data.model.Priority
 import net.jwowk.clickupwidget.data.model.WidgetConfig
 import net.jwowk.clickupwidget.data.model.WidgetSnapshot
 import net.jwowk.clickupwidget.data.model.WidgetStateKeys
@@ -48,6 +49,27 @@ internal data class WidgetState(
   fun view(nowMs: Long): TaskListView = TaskLogic.buildView(
     snapshot.tasks, configOrDefault, ui.selectedStatuses, ui.selectedPriorities, snapshot.listStatuses, nowMs,
   )
+
+  /**
+   * Chip tap. With every status chip on again nothing is filtered, so the selection goes back to null: a list of
+   * today's statuses would hide one that turns up later. (With default statuses set, null would filter.)
+   */
+  fun toggleStatus(name: String, nowMs: Long): WidgetState {
+    val view = view(nowMs)
+    val next = TaskLogic.toggle(ui.selectedStatuses ?: view.selectedStatuses, name)
+    val all = configOrDefault.statusDefault.isBlank() && next.containsAll(view.presentStatuses.map { it.name })
+    return copy(ui = ui.copy(selectedStatuses = if (all) null else next))
+  }
+
+  /**
+   * Chip tap. The selection also covers the priorities no task has right now, so turning Low off doesn't hide an
+   * urgent task that arrives later, and turning the last chip back on selects all of them.
+   */
+  fun togglePriority(key: String, nowMs: Long): WidgetState {
+    val next = TaskLogic.toggle(ui.selectedPriorities ?: TaskLogic.seedPriorities(configOrDefault.priorityDefault), key)
+    val all = next.containsAll(view(nowMs).presentPriorities.map { it.key })
+    return copy(ui = ui.copy(selectedPriorities = if (all) Priority.entries.map { it.key }.toSet() else next))
+  }
 
   /** iCUE renderTasks: when tasks exist but the filters hide them all, open the filter bar (and keep it open). */
   fun openBarIfFilteredEmpty(nowMs: Long): WidgetState {

@@ -30,6 +30,8 @@ data class WidgetSnapshot(
   val fetchedAtMs: Long = 0,
   /** True when the last refresh failed but cached [tasks] are still shown ("• offline"). */
   val offline: Boolean = false,
+  /** The same, for a failure that isn't the connection ("ClickUp error (HTTP 500)"). */
+  val problem: String? = null,
   /** With [LoadState.ERROR]: ClickUp rejected the token (401); tapping the widget opens the app to fix it. */
   val authError: Boolean = false,
   /** Human-readable error for the ERROR state, e.g. "Invalid API token — check settings". */
@@ -60,6 +62,16 @@ data class WidgetUiState(
 ) {
   /** A manual refresh started less than [REFRESH_TIMEOUT_MS] ago (header shows "Refreshing…", taps are ignored). */
   fun isRefreshing(nowMs: Long): Boolean = refreshStartedMs > 0 && nowMs - refreshStartedMs < REFRESH_TIMEOUT_MS
+
+  /** Without a toast or refresh whose time is up. */
+  fun withoutExpired(nowMs: Long): WidgetUiState {
+    val toastOver = toast != null && toastUntilMs <= nowMs
+    return copy(
+      toast = if (toastOver) null else toast,
+      toastUntilMs = if (toastOver) 0 else toastUntilMs,
+      refreshStartedMs = if (isRefreshing(nowMs)) refreshStartedMs else 0,
+    )
+  }
 
   companion object {
     /** Longer than any real fetch (30 s call timeout, a page or two); after this a refresh counts as abandoned. */

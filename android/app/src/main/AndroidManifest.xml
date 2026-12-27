@@ -3,13 +3,16 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To say "offline" as soon as Refresh is tapped. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Lets us see whether the ClickUp app is installed, to open and create tasks in it. -->
     <queries>
         <package android:name="co.mangotechnologies.clickup" />
     </queries>
 
-    <!-- allowBackup=false: the ClickUp API token must never leave the device via cloud/device backup. -->
+    <!-- allowBackup=false: the ClickUp API token must never leave the device via cloud/device backup.
+         From Android 12, phone-to-phone transfer can ignore it, so dataExtractionRules says the same. -->
     <application
         android:name=".ClickUpWidgetApp"
         android:allowBackup="false"
@@ -19,7 +22,8 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.ClickUpTasks"
-        tools:ignore="DataExtractionRules">
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        tools:targetApi="s">
 
         <!-- Launcher: account setup, global settings, list of placed widgets. -->
         <activity
