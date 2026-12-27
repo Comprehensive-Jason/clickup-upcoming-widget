@@ -147,6 +147,9 @@ internal class TaskDetailViewModel(app: Application) : AndroidViewModel(app) {
   /** The ViewModel is gone: requests finishing now must refresh the widget themselves. */
   @Volatile private var cleared = false
 
+  /** Whether the sheet is on screen to show its own messages. Turns false before [onCleared], or without it (Home). */
+  @Volatile var sheetVisible = true
+
   private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
 
   private fun update(s: Int, f: (DetailUiState) -> DetailUiState) {
@@ -336,7 +339,7 @@ internal class TaskDetailViewModel(app: Application) : AndroidViewModel(app) {
         str(if (isParent) R.string.detail_complete_failed else R.string.detail_subtask_complete_failed),
         durationMs = 4000,
       )
-      if (cleared || s != session) {
+      if (!sheetVisible || s != session) {
         sayCompleteFailed(getApplication(), appWidgetId.takeIf { it != AppWidgetManager.INVALID_APPWIDGET_ID })
       }
       refreshAfterRequest(s, appWidgetId)

@@ -431,7 +431,7 @@ class ClickUpApi(
     private const val COLOR_TTL_MS = 60 * 60 * 1000L
     private const val LIST_TIMEOUT_MS = 8_000L
     private const val SUBTASKS_TIMEOUT_MS = 45_000L
-    /** Keeps one refresh well under ClickUp's 100 requests a minute. */
+    /** Keeps one widget's refresh under ClickUp's 100 requests a minute. */
     private const val MAX_LISTS = 30
     /** How ClickUp writes "no color" on a list. */
     private val NO_COLOR = setOf("", "#fff", "#ffffff", "none")

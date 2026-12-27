@@ -49,6 +49,21 @@ class TaskDetailActivity : ComponentActivity() {
     }
   }
 
+  override fun onResume() {
+    super.onResume()
+    viewModel.sheetVisible = true
+  }
+
+  override fun onPause() {
+    super.onPause()
+    if (isFinishing) viewModel.sheetVisible = false
+  }
+
+  override fun onStop() {
+    super.onStop()
+    viewModel.sheetVisible = false
+  }
+
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)

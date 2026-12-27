@@ -107,7 +107,7 @@ class UndoAction : ActionCallback {
 class RefreshAction : ActionCallback {
   override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
     val now = System.currentTimeMillis()
-    val online = Connectivity.hasInternet(context)
+    val online = Graph.configStore.appSettings().demoMode || Connectivity.hasInternet(context)
     var already = false
     WidgetStore.update(context, glanceId) { s ->
       already = s.ui.isRefreshing(now)

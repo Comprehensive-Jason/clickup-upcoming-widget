@@ -40,8 +40,8 @@ object WidgetWork {
    * Manual refreshes on Android 12+ are expedited and require network. A plain job from a background app gets
    * no network under Battery Saver (and similar vendor power modes), so a Refresh tap used to do nothing until
    * the app next came to the foreground. An expedited job that declares a network need is let through; past the
-   * system's quota it runs as a normal job. Offline, it waits for a connection (the tap itself
-   * has already said so, see [net.jwowk.clickupwidget.widget.RefreshAction]). Older Android would run expedited
+   * system's quota it runs as a normal job. Offline, it waits for a connection (a tap on the
+   * widget's Refresh button has already said so, see [net.jwowk.clickupwidget.widget.RefreshAction]). Older Android would run expedited
    * work as a foreground service with a notification, so manual refreshes stay plain there.
    */
   fun refresh(context: Context, appWidgetId: Int?, manual: Boolean, delayMs: Long = 0, dedupe: Boolean = false) {

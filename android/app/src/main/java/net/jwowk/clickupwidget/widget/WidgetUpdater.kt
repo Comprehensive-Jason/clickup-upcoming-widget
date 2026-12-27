@@ -25,7 +25,7 @@ object WidgetUpdater {
     if (Build.VERSION.SDK_INT >= 35) scope.launch { runCatching { publishPreviews(app) } }
   }
 
-  /** Fetch now (one widget, or all when null) via one-time work without a network constraint; shows "Refreshing…". */
+  /** Fetch now (one widget, or all when null) via one-time work (see [WidgetWork.refresh]); shows "Refreshing…". */
   fun refreshNow(context: Context, appWidgetId: Int? = null) {
     WidgetWork.refresh(context.applicationContext, appWidgetId, manual = true)
   }

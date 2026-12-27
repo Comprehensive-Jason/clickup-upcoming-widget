@@ -2,6 +2,7 @@ package net.jwowk.clickupwidget.work
 
 import android.content.Context
 import android.util.Log
+import androidx.glance.GlanceId
 import androidx.work.CoroutineWorker
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -28,28 +29,39 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     val dedupe = inputData.getBoolean(WidgetWork.KEY_DEDUPE, false)
     val ids = WidgetWork.widgetIdFrom(inputData.getInt(WidgetWork.KEY_APP_WIDGET_ID, -1))
       ?.let { intArrayOf(it) } ?: WidgetUpdater.placedWidgetIds(ctx)
-    for (id in ids) {
-      try {
-        refreshOne(ctx, id, manual, dedupe)
-      } catch (e: CancellationException) {
-        throw e
-      } catch (_: Exception) {
-        // One broken widget must not stop the others.
-      }
-    }
+    // Colors and counts take more requests, so every widget shows its tasks first and these are filled in after.
+    val shown = ids.toList().mapNotNull { id -> orNull { refreshOne(ctx, id, manual, dedupe) } }
+    shown.forEach { orNull { fillExtras(ctx, it) } }
     return Result.success()
   }
 
-  private suspend fun refreshOne(ctx: Context, appWidgetId: Int, manual: Boolean, dedupe: Boolean) {
-    val glanceId = WidgetStore.glanceIdOrNull(ctx, appWidgetId) ?: return
+  /** One broken widget must not stop the others. */
+  private suspend fun <T> orNull(block: suspend () -> T): T? = try {
+    block()
+  } catch (e: CancellationException) {
+    throw e
+  } catch (e: Exception) {
+    Log.w(TAG, "Widget not updated: ${e.javaClass.simpleName}")
+    null
+  }
+
+  /** What a refresh put on a widget, and when. */
+  private class Shown(val glanceId: GlanceId, val atMs: Long, val fetch: TaskFetch)
+
+  /** Returns what the widget now shows, or null when that didn't change. */
+  private suspend fun refreshOne(ctx: Context, appWidgetId: Int, manual: Boolean, dedupe: Boolean): Shown? {
+    val glanceId = WidgetStore.glanceIdOrNull(ctx, appWidgetId) ?: return null
     val config = Graph.configStore.widgetConfig(appWidgetId)
     if (dedupe && !manual) {
       val s = WidgetStore.read(ctx, glanceId)
       val fresh = System.currentTimeMillis() - s.snapshot.fetchedAtMs < DEDUPE_MS
-      if (s.snapshot.loadState == LoadState.READY && fresh && s.config?.let { sameSource(it, config) } == true) return
+      if (s.snapshot.loadState == LoadState.READY && fresh && s.config?.let { sameSource(it, config) } == true) return null
     }
     WidgetStore.update(ctx, glanceId) { s -> s.copy(config = config, ui = if (manual) s.ui.copy(refreshStartedMs = System.currentTimeMillis()) else s.ui) }
-    if (manual) TasksWidget().update(ctx, glanceId)
+    if (manual) {
+      WidgetWork.expireRefreshLater(ctx, appWidgetId)
+      TasksWidget().update(ctx, glanceId)
+    }
 
     val fetched: kotlin.Result<TaskFetch> = try {
       kotlin.Result.success(Graph.repository().fetchTasks(config))
@@ -89,12 +101,15 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         .openBarIfFilteredEmpty(now)
     }
 
-    // Colors and counts take more requests, so the tasks are shown first and these filled in after.
-    val before = shown ?: return
-    val full = Graph.repository().withExtras(before)
-    if (full == before.tasks) return
-    WidgetStore.updateAndRender(ctx, glanceId) { s ->
-      if (s.snapshot.fetchedAtMs != now) s else s.copy(snapshot = s.snapshot.copy(tasks = s.snapshot.tasks.replaceExtras(full)))
+    return shown?.let { Shown(glanceId, now, it) }
+  }
+
+  private suspend fun fillExtras(ctx: Context, shown: Shown) {
+    val full = Graph.repository().withExtras(shown.fetch)
+    if (full == shown.fetch.tasks) return
+    WidgetStore.updateAndRender(ctx, shown.glanceId) { s ->
+      // Another refresh came in between: its own extras follow.
+      if (s.snapshot.fetchedAtMs != shown.atMs) s else s.copy(snapshot = s.snapshot.copy(tasks = s.snapshot.tasks.replaceExtras(full)))
     }
   }
 
