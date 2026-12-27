@@ -112,7 +112,7 @@ internal data class DetailUiState(
  * (Undo cancels) and then call the repository; they live here so a rotation doesn't double-fire.
  */
 internal class TaskDetailViewModel(app: Application) : AndroidViewModel(app) {
-  private class PendingOp(val id: String, val listId: String?, val isParent: Boolean, val job: Job)
+  private class PendingOp(val id: String, val listId: String?, val job: Job)
 
   private val _state = MutableStateFlow<DetailUiState?>(null)
   val state: StateFlow<DetailUiState?> = _state.asStateFlow()
@@ -242,7 +242,7 @@ internal class TaskDetailViewModel(app: Application) : AndroidViewModel(app) {
     if (cur.priorityBusy || DetailFormat.isCurrentPriority(priority, cur.task.priority)) return
     val before = cur.task
     update(s) {
-      it.copy(task = it.task.copy(priority = priority, priorityColorHex = null), savingPriority = priority)
+      it.copy(task = it.task.copy(priority = priority), savingPriority = priority)
     }
     DetailWork.scope.launch {
       try {
@@ -256,7 +256,7 @@ internal class TaskDetailViewModel(app: Application) : AndroidViewModel(app) {
       } catch (e: Exception) {
         update(s) {
           it.copy(
-            task = it.task.copy(priority = before.priority, priorityColorHex = before.priorityColorHex),
+            task = it.task.copy(priority = before.priority),
             savingPriority = null,
           )
         }
@@ -295,7 +295,7 @@ internal class TaskDetailViewModel(app: Application) : AndroidViewModel(app) {
       ops.remove(id)
       DetailWork.scope.launch { runComplete(s, cur.appWidgetId, id, listId, isParent) }
     }
-    ops[id] = PendingOp(id, listId, isParent, job)
+    ops[id] = PendingOp(id, listId, job)
   }
 
   /** Undo button on the "Completing" snackbar. A no-op once the request is on its way. */

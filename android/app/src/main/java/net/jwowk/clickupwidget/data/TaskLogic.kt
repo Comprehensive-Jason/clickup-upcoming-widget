@@ -40,13 +40,6 @@ data class TaskListView(
   val selectedStatuses: Set<String>,
   /** Effective selected Priority.key values, intersected with present ones. */
   val selectedPriorities: Set<String>,
-  /**
-   * Non-null when buildView had to resolve the status selection from config.statusDefault
-   * (input selection was null). The caller should persist it into WidgetUiState.selectedStatuses.
-   */
-  val resolvedStatusSelection: Set<String>?,
-  /** Non-null when buildView seeded priorities from config.priorityDefault (input was null). Persist it. */
-  val resolvedPrioritySelection: Set<String>?,
   /** A filter dimension is narrowing results (accent dot + "• filtered"). */
   val anyConstrained: Boolean,
 )
@@ -168,10 +161,9 @@ object TaskLogic {
     val presentPriorities = Priority.entries.filter { p -> rows.any { it.task.priority == p } }
     val presentPrioKeys = presentPriorities.map { it.key }.toSet()
 
-    val resolvedStatus = if (selectedStatuses == null) resolveStatusSelection(presentStatuses, config.statusDefault) else null
-    val resolvedPrio = if (selectedPriorities == null) seedPriorities(config.priorityDefault) else null
-    val statusSel = (selectedStatuses ?: resolvedStatus!!).filter { it in presentStatusNames }.toSet()
-    val prioSel = (selectedPriorities ?: resolvedPrio!!).filter { it in presentPrioKeys }.toSet()
+    val statusSel = (selectedStatuses ?: resolveStatusSelection(presentStatuses, config.statusDefault))
+      .filter { it in presentStatusNames }.toSet()
+    val prioSel = (selectedPriorities ?: seedPriorities(config.priorityDefault)).filter { it in presentPrioKeys }.toSet()
 
     // A dimension only narrows when a proper, non-empty subset is selected.
     val statusConstrained = statusSel.isNotEmpty() && statusSel.size < presentStatusNames.size
@@ -191,8 +183,6 @@ object TaskLogic {
       presentPriorities = presentPriorities,
       selectedStatuses = statusSel,
       selectedPriorities = prioSel,
-      resolvedStatusSelection = resolvedStatus,
-      resolvedPrioritySelection = resolvedPrio,
       anyConstrained = statusConstrained || prioConstrained,
     )
   }

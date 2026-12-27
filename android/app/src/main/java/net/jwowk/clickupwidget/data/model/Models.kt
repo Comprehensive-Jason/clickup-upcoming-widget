@@ -14,9 +14,6 @@ enum class Priority(val key: String, val label: String, val rank: Int, val chipC
   LOW("low", "Low", 3, 0xFFB5BCC9, 4),
   NONE("none", "None", 4, 0xFF6B7280, null);
 
-  /** Urgent/high tasks get the filled accent star in the list. */
-  val starred: Boolean get() = this == URGENT || this == HIGH
-
   companion object {
     fun fromKey(key: String?): Priority = entries.firstOrNull { it.key == key?.lowercase() } ?: NONE
   }
@@ -51,8 +48,6 @@ data class TaskItem(
   /** Due date, epoch millis, or null. */
   val dueMs: Long? = null,
   val priority: Priority = Priority.NONE,
-  /** ClickUp's own color for the task's priority, e.g. "#f50000"; null if unprioritized. */
-  val priorityColorHex: String? = null,
   val status: String = "",
   val statusColorHex: String = "#888888",
   val statusType: String = "",
@@ -61,8 +56,6 @@ data class TaskItem(
   val tagColors: Map<String, String> = emptyMap(),
   /** Value of the task's "Requester" custom field (e.g. a drop-down option name), or null if unset. */
   val requester: String? = null,
-  /** Color of the requester's drop-down option, e.g. "#800000"; null if it has none. */
-  val requesterColorHex: String? = null,
   /** Web URL of the task (https://app.clickup.com/t/<id>). */
   val url: String? = null,
   val parentId: String? = null,
@@ -81,7 +74,6 @@ data class TaskItem(
 }
 
 /** Full detail for the detail screen. */
-@Serializable
 data class TaskDetail(
   val task: TaskItem,
   /** Plain-text description (text_content), possibly empty. */
@@ -93,7 +85,6 @@ data class TaskDetail(
 )
 
 /** One populated task field for display, e.g. ("Requester", "Jenny Ellis", "#800000"). */
-@Serializable
 data class TaskField(
   val name: String,
   val value: String,
@@ -114,11 +105,9 @@ data class NewTask(
   val status: String? = null,
 )
 
-@Serializable
 data class Workspace(val id: String, val name: String)
 
 /** A ClickUp list for the list picker. [path] is "Space / Folder" (or just "Space" if folderless). */
-@Serializable
 data class ListRef(val id: String, val name: String, val path: String)
 
 /** Result of verifying an API token. */

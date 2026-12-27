@@ -18,7 +18,7 @@ object Graph {
   val tokenStore: TokenStore by lazy { TokenStore(appContext) }
   val configStore: ConfigStore by lazy { ConfigStore(appContext) }
 
-  private val clickUp: TaskRepository by lazy { ClickUpTaskRepository(appContext, tokenStore) }
+  private val clickUp: TaskRepository by lazy { ClickUpTaskRepository(tokenStore) }
   private val demo: TaskRepository by lazy { DemoTaskRepository() }
 
   /** Sample-data repository when demo mode is on, otherwise the live ClickUp one. Re-check per use. */

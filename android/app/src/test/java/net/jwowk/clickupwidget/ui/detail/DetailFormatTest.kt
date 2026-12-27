@@ -91,12 +91,6 @@ class DetailFormatTest {
     assertFalse(DetailFormat.isCurrentStatus("Open", "Closed"))
   }
 
-  @Test fun priorityColorUsesClickUpColorOrDefault() {
-    val custom = TaskItem(id = "1", name = "n", priority = Priority.URGENT, priorityColorHex = "#00ff00")
-    assertEquals(0xFF00FF00, DetailFormat.priorityColor(custom))
-    val none = TaskItem(id = "1", name = "n", priority = Priority.HIGH)
-    assertEquals(Priority.HIGH.chipColor, DetailFormat.priorityColor(none))
-  }
 
   @Test fun fieldsSectionHiddenWhenEmptyOrBlank() {
     assertFalse(DetailFormat.showFields(emptyList()))

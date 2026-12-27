@@ -77,7 +77,7 @@ class DemoTaskRepository(nowMs: Long) : TaskRepository {
 
   override suspend fun setPriority(taskId: String, priority: Priority) {
     mutex.withLock {
-      fun update(t: TaskItem) = t.copy(priority = priority, priorityColorHex = PRIORITY_COLORS[priority])
+      fun update(t: TaskItem) = t.copy(priority = priority)
       val i = tasks.indexOfFirst { it.id == taskId }
       if (i >= 0) tasks[i] = update(tasks[i])
       subtasks.values.forEach { list ->
@@ -102,7 +102,6 @@ class DemoTaskRepository(nowMs: Long) : TaskRepository {
         listColorHex = LIST_COLORS[task.listId],
         dueMs = task.dueMs,
         priority = task.priority,
-        priorityColorHex = PRIORITY_COLORS[task.priority],
         status = status.name,
         statusColorHex = status.colorHex,
         statusType = status.type,
@@ -131,14 +130,12 @@ class DemoTaskRepository(nowMs: Long) : TaskRepository {
         listColorHex = LIST_COLORS[list.id],
         dueMs = due(days),
         priority = priority,
-        priorityColorHex = PRIORITY_COLORS[priority],
         status = status.name,
         statusColorHex = status.colorHex,
         statusType = status.type,
         tags = tags,
         tagColors = tags.mapNotNull { t -> TAG_COLORS[t]?.let { t to it } }.toMap(),
         requester = requester,
-        requesterColorHex = requester?.let { REQUESTER_COLORS[it] },
       )
       val (eng, ops, mkt) = LISTS
       return listOf(
@@ -176,13 +173,6 @@ class DemoTaskRepository(nowMs: Long) : TaskRepository {
     /** Marketing has none, as most ClickUp lists don't. */
     private val LIST_COLORS = mapOf("demo-list-engineering" to "#5f55ee", "demo-list-operations" to "#f76808")
 
-    private val PRIORITY_COLORS = mapOf(
-      Priority.URGENT to "#f50000",
-      Priority.HIGH to "#ffcc00",
-      Priority.NORMAL to "#6fddff",
-      Priority.LOW to "#d8d8d8",
-    )
-
     private val TAG_COLORS = mapOf(
       "bug" to "#e16b16",
       "customer" to "#0f5096",
@@ -193,12 +183,6 @@ class DemoTaskRepository(nowMs: Long) : TaskRepository {
     )
 
     /** Requester drop-down option colors (match [sampleFields]). */
-    private val REQUESTER_COLORS = mapOf(
-      "Marina Delgado" to "#9b59b6",
-      "Jenny Ellis" to "#800000",
-      "Sara Lopez" to "#1abc9c",
-    )
-
     /** Read-only populated fields for a few demo tasks (what the live API's custom fields would give). */
     private fun sampleFields(taskId: String, nowMs: Long): List<TaskField> {
       val zone = ZoneId.systemDefault()

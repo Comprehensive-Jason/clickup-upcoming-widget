@@ -1,6 +1,5 @@
 package net.jwowk.clickupwidget.data
 
-import android.content.Context
 import net.jwowk.clickupwidget.Graph
 import net.jwowk.clickupwidget.data.api.ClickUpApi
 import net.jwowk.clickupwidget.data.model.AccountInfo
@@ -17,8 +16,7 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
 /** Live ClickUp v2 API implementation: a thin shell over [ClickUpApi] (OkHttp + kotlinx.serialization). */
-@Suppress("UNUSED_PARAMETER")
-class ClickUpTaskRepository(context: Context, private val tokenStore: TokenStore) : TaskRepository {
+class ClickUpTaskRepository(private val tokenStore: TokenStore) : TaskRepository {
   private val client = OkHttpClient.Builder()
     .connectTimeout(TIMEOUT_S, TimeUnit.SECONDS)
     .readTimeout(TIMEOUT_S, TimeUnit.SECONDS)

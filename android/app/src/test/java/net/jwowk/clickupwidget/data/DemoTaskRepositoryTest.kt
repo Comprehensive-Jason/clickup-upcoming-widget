@@ -90,11 +90,9 @@ class DemoTaskRepositoryTest {
     repo.setPriority("demo-3", Priority.URGENT)
     val urgent = repo.fetchTasks(WidgetConfig()).tasks.first { it.id == "demo-3" }
     assertEquals(Priority.URGENT, urgent.priority)
-    assertEquals("#f50000", urgent.priorityColorHex)
     repo.setPriority("demo-3", Priority.NONE)
     val none = repo.fetchTasks(WidgetConfig()).tasks.first { it.id == "demo-3" }
     assertEquals(Priority.NONE, none.priority)
-    assertEquals(null, none.priorityColorHex)
     repo.setPriority("demo-1-s2", Priority.LOW)
     assertEquals(Priority.LOW, repo.taskDetail(urgent.copy(id = "demo-1")).subtasks.first { it.id == "demo-1-s2" }.priority)
   }
@@ -107,7 +105,6 @@ class DemoTaskRepositoryTest {
     assertEquals("Book venue", created.name)
     assertEquals("Marketing", created.listName)
     assertEquals(Priority.HIGH, created.priority)
-    assertEquals("#ffcc00", created.priorityColorHex)
     assertEquals(before + 1, repo.fetchTasks(WidgetConfig()).tasks.size)
     assertTrue(repo.fetchTasks(WidgetConfig(listId = "demo-list-marketing")).tasks.any { it.id == created.id })
     val second = repo.createTask(NewTask(listId = "demo-list-marketing", name = "Another"))
@@ -153,7 +150,6 @@ class DemoTaskRepositoryTest {
     withRequester.forEach { t ->
       val field = repo.taskDetail(t).fields.single { it.name == "Requester" }
       assertEquals(field.value, t.requester)
-      assertEquals(field.colorHex, t.requesterColorHex)
     }
   }
 }

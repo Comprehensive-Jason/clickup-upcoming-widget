@@ -10,7 +10,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** One heading of the Upcoming layout and the tasks under it. Only Today can be empty. */
-data class UpcomingSection(val due: DueClass, val title: String, val rows: List<TaskRow>)
+data class UpcomingSection(val overdue: Boolean, val title: String, val rows: List<TaskRow>)
 
 /** Groups and labels dated tasks the way Todoist's Upcoming widget does: Overdue, then Today, then each following day. */
 object Upcoming {
@@ -34,9 +34,9 @@ object Upcoming {
     val (overdue, rest) = dated.partition { (day, _) -> day < today }
     val byDay = rest.groupBy({ it.first }, { it.second })
     return buildList {
-      if (overdue.isNotEmpty()) add(UpcomingSection(DueClass.OVERDUE, "Overdue", overdue.map { it.second }))
+      if (overdue.isNotEmpty()) add(UpcomingSection(true, "Overdue", overdue.map { it.second }))
       (byDay.keys + today).sorted().forEach { day ->
-        add(UpcomingSection(dueClass(day, today), dayTitle(day, today, locale), byDay[day].orEmpty()))
+        add(UpcomingSection(false, dayTitle(day, today, locale), byDay[day].orEmpty()))
       }
     }
   }
@@ -76,13 +76,6 @@ object Upcoming {
   }
 
   private fun day(ms: Long, zone: ZoneId): LocalDate = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
-
-  private fun dueClass(day: LocalDate, today: LocalDate): DueClass = when {
-    day == today -> DueClass.TODAY
-    day == today.plusDays(1) -> DueClass.TOMORROW
-    day <= today.plusDays(7) -> DueClass.SOON
-    else -> DueClass.LATER
-  }
 
   private fun dayTitle(day: LocalDate, today: LocalDate, locale: Locale): String {
     val pattern = if (day.year == today.year) "EEEE, MMM d" else "EEEE, MMM d, yyyy"

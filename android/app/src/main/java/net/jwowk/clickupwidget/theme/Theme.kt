@@ -78,5 +78,5 @@ fun ClickUpTasksTheme(
   dynamicColor: Boolean = true,
   content: @Composable () -> Unit,
 ) {
-  MaterialTheme(colorScheme = appColorScheme(darkTheme, dynamicColor), typography = Typography, content = content)
+  MaterialTheme(colorScheme = appColorScheme(darkTheme, dynamicColor), content = content)
 }

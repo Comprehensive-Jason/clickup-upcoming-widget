@@ -75,7 +75,6 @@ class ClickUpApiTest {
     val full = tasks[0]
     assertEquals(1_760_000_000_000L, full.dueMs)
     assertEquals(Priority.URGENT, full.priority)
-    assertEquals("#f50000", full.priorityColorHex)
     assertEquals("55", full.listId)
     assertEquals("Eng", full.listName)
     assertEquals(listOf("bug", "x"), full.tags)
@@ -88,7 +87,6 @@ class ClickUpApiTest {
     assertEquals("123", sparse.id)
     assertNull(sparse.dueMs)
     assertEquals(Priority.NONE, sparse.priority)
-    assertNull(sparse.priorityColorHex)
     assertNull(sparse.listId)
     assertEquals("", sparse.listName)
     assertEquals("#888888", sparse.statusColorHex)
@@ -480,9 +478,8 @@ class ClickUpApiTest {
     )
     val (a, b, c) = api().fetchTasks(WidgetConfig()).tasks
     assertEquals("Bob", a.requester)
-    assertEquals("#222222", a.requesterColorHex)
-    assertTrue(b.requester == null && b.requesterColorHex == null)
-    assertTrue(c.requester == null && c.requesterColorHex == null)
+    assertNull(b.requester)
+    assertNull(c.requester)
   }
 
   @Test

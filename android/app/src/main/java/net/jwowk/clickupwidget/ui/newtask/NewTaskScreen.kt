@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -102,7 +101,6 @@ internal fun NewTaskScreen(vm: NewTaskViewModel, onDismiss: () -> Unit) {
   }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SheetContent(vm: NewTaskViewModel, onDismiss: () -> Unit) {
   var showListPicker by rememberSaveable { mutableStateOf(false) }
@@ -287,7 +285,6 @@ private fun ListRow(vm: NewTaskViewModel, onChange: () -> Unit) {
 }
 
 /** The chosen list's statuses as chips (null selection = the list's default, its first status). */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatusSection(vm: NewTaskViewModel) {
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

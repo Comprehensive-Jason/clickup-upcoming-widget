@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -184,7 +183,7 @@ private fun SheetContent(
         overflow = TextOverflow.Ellipsis,
       )
       IconButton(onClick = onDismiss) {
-        Icon(painterResource(R.drawable.ic_detail_close), stringResource(R.string.detail_close))
+        Icon(painterResource(R.drawable.ic_ui_close), stringResource(R.string.detail_close))
       }
     }
     Text(task.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -295,7 +294,6 @@ private fun FieldRow(field: TaskField, key: String, modifier: Modifier = Modifie
   }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TagsSection(task: TaskItem) {
   Column(Modifier.padding(top = 20.dp)) {
@@ -320,7 +318,6 @@ private fun TagsSection(task: TaskItem) {
 
 private fun onColor(bg: Color): Color = if (bg.luminance() < 0.5f) Color.White else Color(0xFF111111)
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PrioritySection(state: DetailUiState, onSetPriority: (Priority) -> Unit) {
   Column(Modifier.padding(top = 20.dp)) {
@@ -405,7 +402,6 @@ private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
   )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SubtaskRow(sub: TaskItem, done: Boolean, committed: Boolean, nowMs: Long, onClick: () -> Unit) {
   val statusColor = argb(sub.statusColorHex)
@@ -481,7 +477,7 @@ private fun CheckCircle(color: Color, checked: Boolean, enabled: Boolean, descri
     ) {
       if (checked) {
         Icon(
-          painterResource(R.drawable.ic_detail_check),
+          painterResource(R.drawable.ic_ui_check),
           contentDescription = null,
           modifier = Modifier.size(14.dp),
           tint = if (color.luminance() < 0.5f) Color.White else Color(0xFF111111),
@@ -491,7 +487,6 @@ private fun CheckCircle(color: Color, checked: Boolean, enabled: Boolean, descri
   }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatusSection(state: DetailUiState, onSetStatus: (TaskStatus) -> Unit) {
   Column(Modifier.padding(top = 20.dp)) {

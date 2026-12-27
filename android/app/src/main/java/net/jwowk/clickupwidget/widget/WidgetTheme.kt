@@ -23,7 +23,6 @@ internal class WidgetColors(
   val faded: ColorProvider,
   val accent: ColorProvider,
   val divider: ColorProvider,
-  val rowDivider: ColorProvider,
   val overdue: ColorProvider,
   val today: ColorProvider,
   val tomorrow: ColorProvider,
@@ -78,7 +77,6 @@ internal fun widgetColors(config: WidgetConfig): WidgetColors {
       accent = c.primary,
       // Not c.outline: at full strength the lines compete with the tasks.
       divider = pair { Palettes.withAlpha(it.text, 0.22f) },
-      rowDivider = pair { Palettes.withAlpha(it.text, 0.14f) },
       overdue = pair { it.overdue },
       today = pair { it.today },
       tomorrow = pair { it.tomorrow },
@@ -105,7 +103,6 @@ internal fun widgetColors(config: WidgetConfig): WidgetColors {
     faded = pick { Palettes.withAlpha(it.text, 0.40f) },
     accent = pick { it.accent },
     divider = pick { it.divider },
-    rowDivider = pick { it.divider },
     overdue = pick { it.overdue },
     today = pick { it.today },
     tomorrow = pick { it.tomorrow },

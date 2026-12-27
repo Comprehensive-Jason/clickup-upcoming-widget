@@ -61,14 +61,6 @@ class WidgetMathTest {
     assertTrue(WidgetMath.chipWidthDp("Open", 14f) > WidgetMath.chipWidthDp("Open", 11f))
   }
 
-  @Test fun fitTextKeepsWholeTextOrEllipsizesToTheRoom() {
-    // ESTIMATE at 12sp: 7.2dp per char. "Engineering" = 79.2dp.
-    assertEquals("Engineering", WidgetMath.fitText("Engineering", 79.3f, 12f))
-    assertEquals("Enginee…", WidgetMath.fitText("Engineering", 60f, 12f)) // 8 chars = 57.6dp
-    assertEquals("Engin…", WidgetMath.fitText("Engineering", 10f, 12f)) // floor: 6 chars
-    assertEquals("Ops", WidgetMath.fitText("Ops", 1f, 12f)) // shorter than the floor: kept
-  }
-
   @Test fun breakpoints() {
     assertEquals(WidgetMath.Breakpoints(narrow = true, short = true), WidgetMath.breakpoints(150f, 100f))
     assertEquals(WidgetMath.Breakpoints(narrow = false, short = false), WidgetMath.breakpoints(250f, 200f))

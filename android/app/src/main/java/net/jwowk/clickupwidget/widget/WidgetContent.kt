@@ -80,11 +80,11 @@ internal data class WidgetEnv(val appWidgetId: Int, val interactive: Boolean)
  * Measures with the platform default font, which the widget's text views use. [SLACK] keeps a margin for
  * launchers/OEM fonts that render a little wider; an underestimate would clip the last part of a row line.
  */
-private class PaintMeasure(private val fontScale: Float) : WidgetMath.TextMeasure {
+private class PaintMeasure(private val fontScale: Float)  {
   private val regular = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT }
   private val bold = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD }
 
-  override fun widthDp(text: String, sp: Float, bold: Boolean): Float {
+  fun widthDp(text: String, sp: Float, bold: Boolean): Float {
     val paint = if (bold) this.bold else regular
     // Text size in dp units (sp × font scale), so measureText answers in dp too.
     paint.textSize = sp * fontScale
@@ -151,7 +151,7 @@ private class Dims(config: WidgetConfig, widthDp: Float, heightDp: Float, privat
   val showSnippet = config.showSnippet && !bp.narrow
   /** Estimated width of a row's text, right of the ring. */
   val textWidth = widthDp - ringWidth.value - rowEnd.value
-  val measure: WidgetMath.TextMeasure = PaintMeasure(fontScale)
+  val measure = PaintMeasure(fontScale)
 }
 
 /** Spaces within a task row's second line, in dp. [planLine] adds up the same ones. */
@@ -356,7 +356,7 @@ private fun ColumnScope.TaskList(
         if (config.dueFilter == DueFilter.UPCOMING) {
           Upcoming.sections(rows, now).forEach { section ->
             item(WidgetMath.stableId("__section_${section.title}")) { SectionHeading(section, colors, dims) }
-            taskRows(section.rows, underDay = section.due != DueClass.OVERDUE)
+            taskRows(section.rows, underDay = !section.overdue)
           }
         } else {
           taskRows(rows, underDay = false)
@@ -451,7 +451,7 @@ private fun Header(
     }
     if (hl.showRefresh) {
       HeaderButton(
-        R.drawable.ic_w_refresh, context.getString(R.string.w_cd_refresh),
+        R.drawable.ic_ui_refresh, context.getString(R.string.w_cd_refresh),
         if (state.ui.isRefreshing(System.currentTimeMillis())) colors.muted else colors.accent, hl.buttonDp, dims, env,
       ) { actionRunCallback<RefreshAction>() }
     }
@@ -551,7 +551,7 @@ private fun LazyListScope.filterBar(
       // The header drops its Refresh button when narrow; keep it reachable here.
       if (showRefreshPill) {
         ActionPill(
-          R.drawable.ic_w_refresh, context.getString(R.string.w_refresh),
+          R.drawable.ic_ui_refresh, context.getString(R.string.w_refresh),
           colors, dims, env,
         ) { actionRunCallback<RefreshAction>() }
       }
@@ -560,7 +560,7 @@ private fun LazyListScope.filterBar(
       }
       // Both pills need ~210dp; below that "Open ClickUp" would only show truncated.
       if (dims.contentWidth >= 210f) {
-        ActionPill(R.drawable.ic_w_open, context.getString(R.string.w_open_clickup), colors, dims, env) {
+        ActionPill(R.drawable.ic_detail_open_in_new, context.getString(R.string.w_open_clickup), colors, dims, env) {
           actionStartActivity(
             Intent(Intent.ACTION_VIEW, Uri.parse("https://app.clickup.com")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
           )
@@ -640,7 +640,7 @@ private fun ActionPill(
 private fun SectionHeading(section: UpcomingSection, colors: WidgetColors, dims: Dims) {
   // Todoist's Overdue heading is taller than its day headings, to fit a Reschedule button. Ours has no
   // button, but keeps the height so the rows below line up.
-  val overdue = section.due == DueClass.OVERDUE
+  val overdue = section.overdue
   DividedBelow(colors) {
     Text(
       section.title,

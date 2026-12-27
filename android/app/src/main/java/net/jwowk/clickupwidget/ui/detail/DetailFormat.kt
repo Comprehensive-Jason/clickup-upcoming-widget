@@ -50,9 +50,6 @@ internal object DetailFormat {
 
   fun isCurrentStatus(candidate: String, current: String): Boolean = candidate.equals(current, ignoreCase = true)
 
-  /** The priority badge color: ClickUp's own color for the task, else the Priority default. */
-  fun priorityColor(task: TaskItem): Long = TaskLogic.parseColor(task.priorityColorHex, task.priority.chipColor)
-
   /** Max lines a field value shows before its "Show more" toggle. */
   const val FIELD_MAX_LINES = 4
 
@@ -85,7 +82,7 @@ internal object DetailFormat {
       listName = fresh.listName.ifBlank { current.listName },
       url = fresh.url ?: current.url,
     )
-    if (keepPriority) t = t.copy(priority = current.priority, priorityColorHex = current.priorityColorHex)
+    if (keepPriority) t = t.copy(priority = current.priority)
     if (keepStatus) t = t.copy(status = current.status, statusColorHex = current.statusColorHex, statusType = current.statusType)
     return t
   }

@@ -74,7 +74,6 @@ class ConfigActivity : ComponentActivity() {
           setResult(RESULT_OK, resultIntent())
           runCatching {
             WidgetUpdater.resetFilters(this@ConfigActivity, appWidgetId)
-            WidgetUpdater.rerender(this@ConfigActivity, appWidgetId)
             WidgetUpdater.refreshNow(this@ConfigActivity, appWidgetId)
             WidgetUpdater.schedulePeriodic(this@ConfigActivity)
           }.onFailure { Log.w(TAG, "Widget update after save failed", it) }

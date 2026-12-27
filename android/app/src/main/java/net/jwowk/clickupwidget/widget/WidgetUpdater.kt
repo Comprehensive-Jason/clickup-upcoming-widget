@@ -30,14 +30,7 @@ object WidgetUpdater {
     WidgetWork.refresh(context.applicationContext, appWidgetId, manual = true)
   }
 
-  /** Re-render one widget from cached state + current config, no network (after a style change). */
-  suspend fun rerender(context: Context, appWidgetId: Int) {
-    val glanceId = WidgetStore.glanceIdOrNull(context, appWidgetId) ?: return
-    val config = Graph.configStore.widgetConfig(appWidgetId)
-    WidgetStore.updateAndRender(context, glanceId) { it.copy(config = config) }
-  }
-
-  /** Reset a widget's filter chips/bar to its config defaults (iCUE resets filters on settings change). */
+  /** Redraw a widget with its saved config, its filter chips/bar back to their defaults (iCUE resets filters on settings change). */
   suspend fun resetFilters(context: Context, appWidgetId: Int) {
     val glanceId = WidgetStore.glanceIdOrNull(context, appWidgetId) ?: return
     val config = Graph.configStore.widgetConfig(appWidgetId)

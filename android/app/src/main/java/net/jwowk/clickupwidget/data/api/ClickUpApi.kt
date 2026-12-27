@@ -457,7 +457,6 @@ class ClickUpApi(
         listColorHex = inherit?.listColorHex,
         dueMs = o.long("due_date")?.takeIf { it > 0 },
         priority = Priority.fromKey(priority?.str("priority")),
-        priorityColorHex = priority?.str("color"),
         status = status?.str("status").orEmpty(),
         statusColorHex = status?.str("color")?.takeIf { it.isNotBlank() } ?: "#888888",
         statusType = status?.str("type").orEmpty(),
@@ -468,7 +467,6 @@ class ClickUpApi(
           tag.str("tag_bg")?.takeIf { it.isNotBlank() }?.let { name to it }
         }.toMap(),
         requester = requester?.first?.trim()?.takeIf { it.isNotEmpty() },
-        requesterColorHex = requester?.second,
         url = o.str("url"),
         parentId = o.str("parent"),
         estimateMs = o.long("time_estimate")?.takeIf { it > 0 },

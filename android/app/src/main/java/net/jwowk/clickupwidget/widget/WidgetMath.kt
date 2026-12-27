@@ -148,27 +148,6 @@ internal object WidgetMath {
   /** Estimated rendered width of a filter chip in dp. */
   fun chipWidthDp(label: String, fontSp: Float): Float = label.length * fontSp * GLYPH_EM + CHIP_CHROME_DP
 
-  /** Rendered width of [text] in dp at [sp]. The widget measures with the platform font; tests use [ESTIMATE]. */
-  fun interface TextMeasure {
-    fun widthDp(text: String, sp: Float, bold: Boolean): Float
-  }
-
-  /** Font-free estimate: [GLYPH_EM] of the font size per glyph (on the wide side for proportional fonts). */
-  val ESTIMATE = TextMeasure { text, sp, _ -> textWidthDp(text.length, sp) }
-
-  /** Estimated rendered width of plain meta text (no chrome) in dp. */
-  fun textWidthDp(chars: Int, fontSp: Float): Float = chars * fontSp * GLYPH_EM
-
-  /** [text] whole if it fits [roomDp] at [sp], else the longest ellipsized prefix that does (never under [minChars]). */
-  fun fitText(text: String, roomDp: Float, sp: Float, measure: TextMeasure = ESTIMATE, minChars: Int = 6): String {
-    if (measure.widthDp(text, sp, false) <= roomDp) return text
-    for (max in text.length - 1 downTo minChars + 1) {
-      val cut = ellipsize(text, max)
-      if (measure.widthDp(cut, sp, false) <= roomDp) return cut
-    }
-    return ellipsize(text, minChars)
-  }
-
   /**
    * Greedy wrap of chips with estimated [widths] into rows no wider than [availableDp] (a chip
    * wider than a whole row gets its own row). Returns index lists in input order.

@@ -430,7 +430,6 @@ class TaskLogicTest {
 
   @Test fun nullStatusSelection_resolvedFromConfigDefault() {
     val v = view(statusTasks, WidgetConfig(dueFilter = DueFilter.ALL, statusDefault = "In-Progress"))
-    assertEquals(setOf("In-Progress"), v.resolvedStatusSelection)
     assertEquals(setOf("In-Progress"), v.selectedStatuses)
     assertEquals(listOf("p1", "p2"), v.ids())
     assertTrue(v.anyConstrained)
@@ -440,7 +439,6 @@ class TaskLogicTest {
 
   @Test fun nullStatusSelection_blankDefaultMeansAllAndUnconstrained() {
     val v = view(statusTasks, WidgetConfig(dueFilter = DueFilter.ALL, statusDefault = ""))
-    assertEquals(setOf("Open", "In-Progress", "Review"), v.resolvedStatusSelection)
     assertEquals(4, v.total)
     assertFalse(v.anyConstrained)
   }
@@ -453,7 +451,6 @@ class TaskLogicTest {
 
   @Test fun explicitStatusSelection_isNotResolvedAndIgnoresDefault() {
     val v = view(statusTasks, WidgetConfig(dueFilter = DueFilter.ALL, statusDefault = "In-Progress"), statuses = setOf("Review"))
-    assertNull(v.resolvedStatusSelection)
     assertEquals(listOf("r1"), v.ids())
     assertEquals(setOf("Review"), v.selectedStatuses)
   }
@@ -514,7 +511,6 @@ class TaskLogicTest {
       task("n", prio = Priority.NORMAL), task("x"),
     )
     val v = view(tasks, WidgetConfig(dueFilter = DueFilter.ALL, priorityDefault = PriorityDefault.HIGH, statusDefault = ""))
-    assertEquals(setOf("urgent", "high"), v.resolvedPrioritySelection)
     assertEquals(setOf("urgent", "high"), v.selectedPriorities)
     assertEquals(listOf("u", "h"), v.ids())
     assertTrue(v.anyConstrained)
@@ -539,7 +535,6 @@ class TaskLogicTest {
   @Test fun explicitPrioritySelection_narrowsAndIsNotResolved() {
     val tasks = listOf(task("u", prio = Priority.URGENT), task("l", prio = Priority.LOW), task("x"))
     val v = view(tasks, prios = setOf("none"))
-    assertNull(v.resolvedPrioritySelection)
     assertEquals(listOf("x"), v.ids())
   }
 
