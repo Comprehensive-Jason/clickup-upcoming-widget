@@ -106,8 +106,8 @@ Requires Android 8.0+ (API 26). Material You colors need Android 12+.
 
 ## Privacy
 
-The app talks **only** to `https://api.clickup.com` (GET to read, PUT only when you complete a task or
-change its status). The token is encrypted with an Android Keystore key, kept in app-private storage,
+The app talks **only** to `https://api.clickup.com` (GET to read, PUT when you complete a task or
+change its status or priority, POST when you create one). The token is encrypted with an Android Keystore key, kept in app-private storage,
 and excluded from backups. No analytics.
 
 ## Development
@@ -118,7 +118,7 @@ and excluded from backups. No analytics.
   ```bash
   python3 tools/mock_clickup.py &            # token: pk_test_token
   adb reverse tcp:8765 tcp:8765
-  adb shell run-as net.jwowk.clickupwidget.debug sh -c \
+  adb shell run-as io.github.comprehensivejason.clickupwidget.debug sh -c \
       'echo http://127.0.0.1:8765/api/v2 > files/api_base_override.txt'
   ```
 - Release signing reads `android/keystore.properties` (gitignored); without it the release build is debug-signed.

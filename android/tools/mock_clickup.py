@@ -3,7 +3,7 @@
 
     python3 tools/mock_clickup.py [port]           # default 8765, token: pk_test_token
     adb reverse tcp:8765 tcp:8765
-    adb shell run-as net.jwowk.clickupwidget.debug sh -c \
+    adb shell run-as io.github.comprehensivejason.clickupwidget.debug sh -c \
         'echo http://127.0.0.1:8765/api/v2 > files/api_base_override.txt'
 
 Then connect in the app with the token pk_test_token. Debug builds only (release ignores the override).
@@ -250,7 +250,8 @@ class Handler(BaseHTTPRequestHandler):
                     {"status": s[0], "color": s[1], "type": s[2], "orderindex": s[3]} for s in STATUSES[lid]]})
             if len(parts) == 3 and parts[0] == "list" and parts[2] == "task":
                 lid = parts[1]
-                ts = [task_json(t) for t in TASKS.values() if t["list_id"] == lid and t["parent"] is None and is_open(t)]
+                ts = [task_json(t) for t in TASKS.values() if t["list_id"] == lid and is_open(t)
+                      and (t["parent"] is None or q.get("subtasks", ["false"])[0] == "true")]
                 return self.send(200, page_of(ts, q))
             if len(parts) == 3 and parts[0] == "team" and parts[2] == "task":
                 parent = q.get("parent", [None])[0]
