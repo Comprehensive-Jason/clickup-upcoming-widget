@@ -53,7 +53,8 @@ object Nav {
       .putExtra("shareAction", "createTask")
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-  private fun clickUpIntent(context: Context, url: String): Intent {
+  /** Opens a ClickUp [url] in the ClickUp app, or in the browser without it. */
+  fun clickUpIntent(context: Context, url: String): Intent {
     val view = Intent(Intent.ACTION_VIEW, Uri.parse(url))
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val inApp = Intent(view).setPackage(CLICKUP_APP)

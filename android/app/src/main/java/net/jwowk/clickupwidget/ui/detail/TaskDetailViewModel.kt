@@ -2,7 +2,9 @@ package net.jwowk.clickupwidget.ui.detail
 
 import android.app.Application
 import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.os.SystemClock
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import net.jwowk.clickupwidget.Graph
 import net.jwowk.clickupwidget.R
 import net.jwowk.clickupwidget.data.TaskLogic
@@ -24,7 +27,10 @@ import net.jwowk.clickupwidget.data.model.TaskField
 import net.jwowk.clickupwidget.data.model.TaskItem
 import net.jwowk.clickupwidget.data.model.TaskStatus
 import net.jwowk.clickupwidget.data.model.WidgetConfig
+import net.jwowk.clickupwidget.widget.WidgetState
+import net.jwowk.clickupwidget.widget.WidgetStore
 import net.jwowk.clickupwidget.widget.WidgetUpdater
+import net.jwowk.clickupwidget.work.WidgetWork
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -44,6 +50,18 @@ internal data class SnackMessage(
 /** Process-lifetime scope for requests that must finish (and refresh the widget) after the sheet is gone. */
 internal object DetailWork {
   val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+}
+
+/** The sheet that would have said a completion failed is gone, so its widget does, or else a system toast. */
+private suspend fun sayCompleteFailed(context: Context, appWidgetId: Int?) {
+  val message = context.getString(R.string.w_complete_failed)
+  val glanceId = appWidgetId?.let { WidgetStore.glanceIdOrNull(context, it) }
+  if (glanceId == null) {
+    withContext(Dispatchers.Main) { Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
+    return
+  }
+  WidgetStore.updateAndRender(context, glanceId) { it.withToast(message, System.currentTimeMillis()) }
+  WidgetWork.clearToastLater(context, appWidgetId, WidgetState.TOAST_MS + 200)
 }
 
 internal data class DetailUiState(
@@ -318,6 +336,9 @@ internal class TaskDetailViewModel(app: Application) : AndroidViewModel(app) {
         str(if (isParent) R.string.detail_complete_failed else R.string.detail_subtask_complete_failed),
         durationMs = 4000,
       )
+      if (cleared || s != session) {
+        sayCompleteFailed(getApplication(), appWidgetId.takeIf { it != AppWidgetManager.INVALID_APPWIDGET_ID })
+      }
       refreshAfterRequest(s, appWidgetId)
       return
     }
@@ -376,7 +397,8 @@ internal class TaskDetailViewModel(app: Application) : AndroidViewModel(app) {
     val context = getApplication<Application>()
     val widgetId = cur.appWidgetId.takeIf { it != AppWidgetManager.INVALID_APPWIDGET_ID }
     DetailWork.scope.launch {
-      toSend.forEach { op -> op.listId?.let { runCatching { repo.completeTask(op.id, it) } } }
+      val failed = toSend.count { op -> op.listId != null && runCatching { repo.completeTask(op.id, op.listId) }.isFailure }
+      if (failed > 0) sayCompleteFailed(context, widgetId)
       WidgetUpdater.refreshNow(context, widgetId)
     }
   }

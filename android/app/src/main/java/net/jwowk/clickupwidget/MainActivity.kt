@@ -115,8 +115,9 @@ private fun AccountSection(hasToken: Boolean, label: String?, demoMode: Boolean,
   when {
     hasToken -> {
       var workspaces by remember { mutableStateOf<List<Workspace>>(emptyList()) }
-      LaunchedEffect(Unit) {
-        workspaces = runCatching { Graph.repository().workspaces() }.getOrDefault(emptyList())
+      // With sample tasks on, the repository would name the demo workspace under the real account.
+      LaunchedEffect(demoMode) {
+        workspaces = if (demoMode) emptyList() else runCatching { Graph.repository().workspaces() }.getOrDefault(emptyList())
       }
       SectionCard(stringResource(R.string.ui_account_title)) {
         Text(label ?: stringResource(R.string.ui_account_connected), style = MaterialTheme.typography.titleMedium)

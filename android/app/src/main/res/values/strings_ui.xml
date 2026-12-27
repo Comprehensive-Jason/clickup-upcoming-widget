@@ -28,13 +28,13 @@
     <string name="ui_disconnect">Disconnect</string>
     <string name="ui_demo_label">Use sample tasks — no account needed</string>
     <string name="ui_widgets_title">Widgets</string>
-    <string name="ui_widgets_empty">No ClickUp Tasks widgets on your home screen yet.</string>
+    <string name="ui_widgets_empty">No ClickUp Upcoming widgets on your home screen yet.</string>
     <string name="ui_widget_untitled">Untitled widget</string>
     <string name="ui_source_my_tasks">My tasks</string>
     <string name="ui_source_single_list">A single list</string>
     <string name="ui_source_list">List: %1$s</string>
     <string name="ui_add_widget">Add widget to home screen</string>
-    <string name="ui_add_widget_help">Long-press an empty spot on your home screen, tap Widgets, then pick ClickUp Tasks.</string>
+    <string name="ui_add_widget_help">Long-press an empty spot on your home screen, tap Widgets, then pick ClickUp Upcoming.</string>
     <string name="ui_widget_settings_hint">Tap a widget above to change its settings. If your launcher has no widget settings option, tap the widget\'s title, then Settings.</string>
     <string name="ui_settings_title">Settings</string>
     <string name="ui_refresh_interval">Refresh interval</string>
@@ -59,6 +59,7 @@
     <!-- Source section -->
     <string name="ui_section_source">Source</string>
     <string name="ui_workspace">Workspace</string>
+    <string name="ui_workspaces_failed">Could not load your workspaces.</string>
     <string name="ui_show_tasks">Show tasks from</string>
     <string name="ui_no_list_selected">No list selected</string>
     <string name="ui_list_id_value">List ID: %1$s</string>

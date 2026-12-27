@@ -52,6 +52,18 @@ internal fun SourceSection(vm: ConfigViewModel) {
       )
     }
 
+    if (vm.workspacesFailed) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+          stringResource(R.string.ui_workspaces_failed),
+          modifier = Modifier.weight(1f),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = vm::loadWorkspaces) { Text(stringResource(R.string.ui_retry)) }
+      }
+    }
+
     Text(stringResource(R.string.ui_show_tasks), style = MaterialTheme.typography.bodyLarge)
     SegmentedChoice(
       options = listOf(false, true),

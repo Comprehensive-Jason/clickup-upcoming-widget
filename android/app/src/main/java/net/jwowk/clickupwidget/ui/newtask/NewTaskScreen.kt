@@ -116,13 +116,6 @@ private fun SheetContent(vm: NewTaskViewModel, onDismiss: () -> Unit) {
       .padding(top = 8.dp, bottom = 20.dp),
     verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
-    Box(
-      Modifier
-        .align(Alignment.CenterHorizontally)
-        .size(width = 32.dp, height = 4.dp)
-        .clip(RoundedCornerShape(2.dp))
-        .background(MaterialTheme.colorScheme.outlineVariant),
-    )
     Row(verticalAlignment = Alignment.CenterVertically) {
       Text(
         stringResource(R.string.newtask_title),

@@ -3,7 +3,6 @@ package net.jwowk.clickupwidget.ui.detail
 import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -65,7 +64,7 @@ class TaskDetailActivity : ComponentActivity() {
 
   private fun openInClickUp(url: String) {
     try {
-      startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+      startActivity(Nav.clickUpIntent(this, url))
     } catch (_: ActivityNotFoundException) {
       Toast.makeText(this, R.string.detail_no_app, Toast.LENGTH_SHORT).show()
     }

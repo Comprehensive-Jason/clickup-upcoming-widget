@@ -7,6 +7,7 @@ import net.jwowk.clickupwidget.ui.common.ColorHex
 import net.jwowk.clickupwidget.ui.common.ConnectError
 import net.jwowk.clickupwidget.ui.common.connectErrorFor
 import net.jwowk.clickupwidget.ui.config.ImageBlur
+import net.jwowk.clickupwidget.ui.config.titleForList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -76,5 +77,12 @@ class UiLogicTest {
     assertTrue("peak stays at center", center >= neighbour)
     val sum = px.sumOf { (it and 0xFF).toLong() }
     assertTrue("mass roughly preserved (was 255, got $sum)", sum in 150..300)
+  }
+
+  @Test fun titleFollowsTheListUnlessTyped() {
+    for (default in listOf("", "Upcoming", "My Tasks", "Old list")) {
+      assertEquals("New list", titleForList(default, previousListName = "Old list", newListName = "New list"))
+    }
+    assertEquals("Groceries", titleForList("Groceries", previousListName = "Old list", newListName = "New list"))
   }
 }

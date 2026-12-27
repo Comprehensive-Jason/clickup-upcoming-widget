@@ -165,14 +165,6 @@ private fun SheetContent(
       .padding(horizontal = 20.dp)
       .padding(top = 8.dp, bottom = 20.dp),
   ) {
-    Box(
-      Modifier
-        .align(Alignment.CenterHorizontally)
-        .padding(bottom = 4.dp)
-        .size(width = 32.dp, height = 4.dp)
-        .clip(RoundedCornerShape(2.dp))
-        .background(MaterialTheme.colorScheme.outlineVariant),
-    )
     Row(verticalAlignment = Alignment.CenterVertically) {
       Text(
         task.listName,
@@ -525,7 +517,7 @@ private fun StatusSection(state: DetailUiState, onSetStatus: (TaskStatus) -> Uni
 @Composable
 private fun StatusPill(status: TaskStatus, current: Boolean, saving: Boolean, busy: Boolean, onClick: () -> Unit) {
   val color = argb(status.colorHex)
-  val textColor = if (current) Color.White else MaterialTheme.colorScheme.onSurface
+  val textColor = if (current) onColor(color) else MaterialTheme.colorScheme.onSurface
   Row(
     Modifier
       .alpha(if (busy && !saving && !current) 0.5f else if (saving) 0.7f else 1f)
@@ -535,7 +527,7 @@ private fun StatusPill(status: TaskStatus, current: Boolean, saving: Boolean, bu
       .padding(horizontal = 12.dp, vertical = 7.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Box(Modifier.size(8.dp).clip(CircleShape).background(if (current) Color.White else color))
+    Box(Modifier.size(8.dp).clip(CircleShape).background(if (current) textColor else color))
     Spacer(Modifier.width(6.dp))
     Text(
       status.name.uppercase(),

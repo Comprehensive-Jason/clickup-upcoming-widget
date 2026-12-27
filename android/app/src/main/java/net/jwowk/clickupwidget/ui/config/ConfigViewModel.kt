@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -35,6 +36,10 @@ class ConfigViewModel(app: Application, val appWidgetId: Int) : AndroidViewModel
     private set
 
   var workspaces by mutableStateOf<List<Workspace>>(emptyList())
+    private set
+
+  /** Loading [workspaces] failed, so the picker can't be offered. */
+  var workspacesFailed by mutableStateOf(false)
     private set
 
   /** No token and not demo mode: the screen shows the token-entry card. */
@@ -106,13 +111,21 @@ class ConfigViewModel(app: Application, val appWidgetId: Int) : AndroidViewModel
   private fun computeNeedsSetup(): Boolean =
     !Graph.tokenStore.hasToken() && !Graph.configStore.appSettings().demoMode
 
-  private fun loadWorkspaces() {
+  fun loadWorkspaces() {
+    workspacesFailed = false
     if (needsSetup) {
       workspaces = emptyList()
       return
     }
     viewModelScope.launch {
-      workspaces = runCatching { Graph.repository().workspaces() }.getOrDefault(emptyList())
+      try {
+        workspaces = Graph.repository().workspaces()
+      } catch (e: CancellationException) {
+        throw e
+      } catch (_: Exception) {
+        workspaces = emptyList()
+        workspacesFailed = true
+      }
     }
   }
 
@@ -202,7 +215,7 @@ class ConfigViewModel(app: Application, val appWidgetId: Int) : AndroidViewModel
     }
     imageJob?.join()
     var result = effectiveConfig().copy(
-      title = config.title.trim().ifBlank { "My Tasks" },
+      title = config.title.trim().ifBlank { WidgetConfig.DEFAULT_TITLE },
       statusDefault = config.statusDefault.trim(),
       maxTasks = config.maxTasks.coerceIn(WidgetConfig.MIN_TASKS, WidgetConfig.MAX_TASKS),
       backgroundOpacity = config.backgroundOpacity.coerceIn(0, 100),
@@ -252,5 +265,6 @@ internal fun titleForList(title: String, previousListName: String, newListName: 
   val name = newListName.trim()
   if (name.isEmpty()) return title
   val t = title.trim()
-  return if (t.isEmpty() || t == "My Tasks" || (previousListName.isNotBlank() && t == previousListName.trim())) name else title
+  // "My Tasks" was the default title before "Upcoming".
+  return if (t.isEmpty() || t == WidgetConfig.DEFAULT_TITLE || t == "My Tasks" || (previousListName.isNotBlank() && t == previousListName.trim())) name else title
 }
